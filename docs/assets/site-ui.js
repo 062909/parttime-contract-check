@@ -3,7 +3,7 @@
  *
  * 只做「看得见」的改造，不改动 public/app.js 的原有逻辑：
  *   1. 首页「先看样例报告」一键演示（载入样例 → 自动扫描 → 滚到报告）
- *   2. 报告区导航 + 风险条目全部展开，修改建议与话术用高亮区块直接露出
+ *   2. 报告区导航 + 风险条目可折叠（默认展开，吸顶导航带全部展开 / 全部收起）
  *   3. 报告末尾追加「逐条修改建议」「谈判话术」两个汇总区，复制按钮更显眼
  */
 (function () {
@@ -87,28 +87,45 @@
     btn.addEventListener('click', runDemo);
   }
 
-  /* ---------------- 2. 全部展开，禁止折叠 ---------------- */
+  /* ---------------- 2. 风险条目展开 / 收起 ---------------- */
 
-  function keepAllOpen() {
-    $$('.finding').forEach(function (f) { f.classList.add('is-open'); });
+  function setCardOpen(finding, open) {
+    finding.classList.toggle('is-open', open);
+    var head = $('.finding-head', finding);
+    if (head) head.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
-  function blockCollapse() {
-    /* 捕获阶段拦掉 app.js 的折叠点击，让每条风险的建议与话术始终可见 */
+  function setAllOpen(open) {
+    $$('.finding').forEach(function (f) { setCardOpen(f, open); });
+    syncExpandButtons();
+  }
+
+  function syncExpandButtons() {
+    var all = $$('.finding');
+    var opened = all.filter(function (f) { return f.classList.contains('is-open'); }).length;
+    var btnOpen = $('#btn-open-all');
+    var btnClose = $('#btn-close-all');
+    if (btnOpen) btnOpen.disabled = all.length > 0 && opened === all.length;
+    if (btnClose) btnClose.disabled = opened === 0;
+  }
+
+  function bindCollapse() {
+    /* 单条切换由 app.js 处理，这里只同步 aria 状态与顶部按钮 */
     doc.addEventListener('click', function (e) {
       var head = e.target.closest && e.target.closest('.finding-head');
       if (head) {
-        e.stopPropagation();
-        e.preventDefault();
-        return;
+        var finding = head.parentElement;
+        head.setAttribute('aria-expanded', finding.classList.contains('is-open') ? 'true' : 'false');
+        syncExpandButtons();
       }
-      var expandAll = e.target.id === 'btn-expand-all';
-      if (expandAll) {
-        e.stopPropagation();
-        e.preventDefault();
-        keepAllOpen();
-      }
-    }, true);
+    });
+
+    var btnOpen = $('#btn-open-all');
+    var btnClose = $('#btn-close-all');
+    if (btnOpen) btnOpen.addEventListener('click', function () { setAllOpen(true); });
+    if (btnClose) btnClose.addEventListener('click', function () { setAllOpen(false); });
+
+    syncExpandButtons();
   }
 
   /* ---------------- 3. 给区块打标记，突出建议与话术 ---------------- */
@@ -124,6 +141,11 @@
   function decorateFindings() {
     $$('.finding').forEach(function (finding) {
       finding.classList.add('is-open');
+      var head = $('.finding-head', finding);
+      if (head) {
+        head.setAttribute('aria-expanded', 'true');
+        head.setAttribute('title', '点击展开 / 收起本条');
+      }
       $$('.block', finding).forEach(function (block) {
         var label = $('.block-label', block);
         var text = label ? label.textContent.trim() : '';
@@ -303,12 +325,30 @@
         el.setAttribute('data-nav', item.target);
         el.addEventListener('click', function (e) {
           e.preventDefault();
+          /* 跳到建议 / 话术时先把风险卡全部展开，避免看到收起的空块 */
+          setAllOpen(true);
           var target = doc.getElementById(item.target);
           if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
       }
       nav.appendChild(el);
     });
+
+    var actions = doc.createElement('div');
+    actions.className = 'rep-nav-actions';
+
+    [
+      { id: 'btn-open-all', label: '全部展开' },
+      { id: 'btn-close-all', label: '全部收起' },
+    ].forEach(function (cfg) {
+      var b = doc.createElement('button');
+      b.type = 'button';
+      b.id = cfg.id;
+      b.className = 'rep-nav-btn';
+      b.textContent = cfg.label;
+      actions.appendChild(b);
+    });
+    nav.appendChild(actions);
 
     var toolbar = $('.report-toolbar', view);
     if (toolbar && toolbar.nextSibling) view.insertBefore(nav, toolbar.nextSibling);
@@ -328,6 +368,7 @@
     buildNav();
     decorateFindings();
     buildReports();
+    syncExpandButtons();
   }
 
   /* ---------------- 5. 仲裁申请书：文档式预览 + .doc / .docx ---------------- */
@@ -833,8 +874,8 @@
   function init() {
     trackTopbar();
     bindDemo();
-    blockCollapse();
     refreshReport();
+    bindCollapse();
     observeReport();
     observeDispute();
   }
