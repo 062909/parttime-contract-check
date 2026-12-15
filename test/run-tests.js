@@ -1,0 +1,366 @@
+/**
+ * 自测脚本：node test/run-tests.js
+ * 覆盖：规则命中、原文偏移正确性、纠纷模式生成、HTTP 接口连通、误报检查。
+ */
+
+const fs = require('node:fs');
+const path = require('node:path');
+const http = require('node:http');
+const { analyze } = require('../src/engine');
+const { buildDispute } = require('../src/dispute');
+const { RULES } = require('../src/rules');
+
+const FIXTURES = [
+  {
+    file: '01-campus-promotion.txt',
+    expect: ['deposit', 'uniform_fee', 'salary_vague', 'late_fine', 'quit_deduct', 'portrait_forever', 'oral_promise'],
+  },
+  {
+    file: '02-media-intern.txt',
+    expect: ['probation_unpaid', 'probation_too_long', 'ip_forever', 'non_compete', 'auto_renew', 'unilateral_transfer', 'waive_social_insurance'],
+  },
+  {
+    file: '03-agency-parttime.txt',
+    expect: ['agency_fee', 'id_card', 'medical_fee', 'wage_withhold', 'injury_self_bear', 'forced_overtime', 'late_fine', 'penalty_too_high', 'deposit_refund_harsh', 'unilateral_transfer', 'oral_promise'],
+  },
+];
+
+const CLEAN_SAMPLE = `兼职合作协议
+
+甲方：某书店
+乙方：在校学生
+一、工作内容：周末在门店负责图书整理与顾客引导。
+二、工作期限：自 2025 年 3 月 1 日至 2025 年 8 月 31 日。
+三、工作时间：每周六、周日 10:00 至 18:00，中间休息 1 小时。
+四、报酬：每小时 25 元，每月 10 日前通过银行转账支付上月报酬。
+五、双方任何一方提前 7 日书面告知即可解除本协议，报酬按实际出勤结清。
+六、甲方为乙方购买意外伤害保险，工作期间因工作原因受伤的，按保险及法律规定处理。`;
+
+let pass = 0;
+let fail = 0;
+const failures = [];
+
+function check(name, fn) {
+  try {
+    const detail = fn();
+    pass += 1;
+    console.log(`  \x1b[32m✓\x1b[0m ${name}${detail ? `  \x1b[90m${detail}\x1b[0m` : ''}`);
+  } catch (err) {
+    fail += 1;
+    failures.push({ name, message: err.message });
+    console.log(`  \x1b[31m✗ ${name}\x1b[0m`);
+    console.log(`    \x1b[31m${err.message}\x1b[0m`);
+  }
+}
+
+function assert(cond, message) {
+  if (!cond) throw new Error(message);
+}
+
+// ---------- 1. 规则库自检 ----------
+console.log('\n\x1b[1m[1] 规则库结构\x1b[0m');
+check(`规则数量为 25 条`, () => {
+  assert(RULES.length === 25, `实际 ${RULES.length} 条`);
+  return `${RULES.length} 条`;
+});
+check('规则 id 唯一且等级合法', () => {
+  const ids = new Set();
+  RULES.forEach((r) => {
+    assert(!ids.has(r.id), `重复 id: ${r.id}`);
+    ids.add(r.id);
+    assert(['red', 'high', 'notice'].includes(r.level), `${r.id} 等级非法: ${r.level}`);
+    assert(r.name && r.explain && r.fix && r.script, `${r.id} 缺字段`);
+    assert(Array.isArray(r.basis) && r.basis.length > 0, `${r.id} 缺法律依据`);
+    r.basis.forEach((b) => {
+      assert(b.code && b.quote, `${r.id} 法律依据不完整`);
+    });
+    assert(r.patterns.length > 0 || r.check, `${r.id} 无触发条件`);
+  });
+  return '等级/字段/法律依据齐全';
+});
+check('法律依据均引用公开法规名称', () => {
+  const bad = [];
+  RULES.forEach((r) => r.basis.forEach((b) => {
+    if (!/《/.test(b.code)) bad.push(`${r.id}: ${b.code}`);
+  }));
+  assert(!bad.length, `非法引用：${bad.join(', ')}`);
+  const confirmCount = RULES.reduce((n, r) => n + r.basis.filter((b) => b.confirm).length, 0);
+  return `含 ${confirmCount} 处「需人工确认」标注`;
+});
+
+// ---------- 2. 三份测试合同 ----------
+console.log('\n\x1b[1m[2] 测试合同命中\x1b[0m');
+const reports = {};
+
+FIXTURES.forEach((fx) => {
+  const text = fs.readFileSync(path.join(__dirname, 'fixtures', fx.file), 'utf8');
+  const report = analyze(text);
+  reports[fx.file] = report;
+  const ids = report.findings.map((f) => f.id);
+
+  check(`${fx.file} 命中全部预期规则`, () => {
+    const missing = fx.expect.filter((id) => !ids.includes(id));
+    assert(!missing.length, `漏检：${missing.join(', ')}｜实际命中：${ids.join(', ')}`);
+    return `命中 ${ids.length} 条（红线 ${report.meta.counts.red} / 高风险 ${report.meta.counts.high} / 注意 ${report.meta.counts.notice}），评分 ${report.meta.score}`;
+  });
+
+  check(`${fx.file} 原文偏移可精确高亮`, () => {
+    report.findings.forEach((f) => f.snippets.forEach((s) => {
+      assert(Number.isInteger(s.start) && Number.isInteger(s.end), `${f.id} 偏移非整数`);
+      assert(s.start >= 0 && s.end <= text.length && s.end > s.start, `${f.id} 偏移越界`);
+      assert(text.slice(s.start, s.end) === s.text, `${f.id} 偏移与文本不一致`);
+    }));
+    const marked = new Set(report.highlights.map((h) => `${h.start}-${h.end}`)).size;
+    return `${report.highlights.length} 处高亮（去重 ${marked}）`;
+  });
+
+  check(`${fx.file} 每条含解释/依据/建议/话术`, () => {
+    report.findings.forEach((f) => {
+      assert(f.explain.length > 20, `${f.id} 解释过短`);
+      assert(f.basis.length > 0, `${f.id} 缺依据`);
+      assert(f.fix.length > 10, `${f.id} 缺修改建议`);
+      assert(f.script.length > 20, `${f.id} 缺话术`);
+    });
+    return `${report.findings.length} 条均完整`;
+  });
+});
+
+// ---------- 3. 试用期专项判断 ----------
+console.log('\n\x1b[1m[3] 试用期 / 通知期动态判断\x1b[0m');
+check('6 个月协议 + 3 个月试用期 → 判定超长', () => {
+  const r = analyze(fs.readFileSync(path.join(__dirname, 'fixtures', '02-media-intern.txt'), 'utf8'));
+  const f = r.findings.find((x) => x.id === 'probation_too_long');
+  assert(f, '未命中 probation_too_long');
+  assert(/上限 1 个月/.test(f.snippets[0].detail), `详情异常：${f.snippets[0].detail}`);
+  return f.snippets[0].detail;
+});
+check('3 年合同 + 3 个月试用期 → 不误报', () => {
+  const r = analyze('劳动合同期限 3 年，试用期 3 个月，月工资 8000 元，每月 10 日发放。');
+  assert(!r.findings.some((x) => x.id === 'probation_too_long'), '误报试用期超长');
+  return '正确放行';
+});
+check('半年合同 + 4 个月试用期 → 判定超长', () => {
+  const r = analyze('本协议期限为 6 个月，其中试用期 4 个月，试用期工资 3000 元。');
+  assert(r.findings.some((x) => x.id === 'probation_too_long'), '漏检');
+  return '已命中';
+});
+check('离职提前 3 个月申请 → 命中超长通知期', () => {
+  const r = analyze('乙方如需离职，应提前 3 个月向甲方提出书面申请，经批准后办理。');
+  assert(r.findings.some((x) => x.id === 'long_notice'), '漏检');
+  return '已命中';
+});
+check('离职提前 30 日通知 → 不误报', () => {
+  const r = analyze('乙方如需离职，应提前 30 日书面通知甲方。');
+  assert(!r.findings.some((x) => x.id === 'long_notice'), '误报');
+  return '正确放行';
+});
+
+// ---------- 4. 误报检查 ----------
+console.log('\n\x1b[1m[4] 误报检查（干净合同）\x1b[0m');
+check('规范兼职协议不应命中红线', () => {
+  const r = analyze(CLEAN_SAMPLE);
+  const reds = r.findings.filter((f) => f.level === 'red');
+  assert(!reds.length, `误报红线：${reds.map((f) => f.id).join(', ')}`);
+  return `评分 ${r.meta.score}，等级 ${r.meta.grade}，命中 ${r.findings.length} 条`;
+});
+
+// ---------- 5. 纠纷模式 ----------
+console.log('\n\x1b[1m[5] 纠纷模式\x1b[0m');
+check('证据清单 / 投诉渠道 / 仲裁模板齐备', () => {
+  const d = buildDispute(reports['03-agency-parttime.txt']);
+  assert(d.evidence.length >= 4, '证据分组不足');
+  assert(d.evidence.every((g) => g.items.length > 0), '存在空证据组');
+  assert(d.channels.length >= 6, '投诉渠道不足');
+  assert(/劳动人事争议仲裁申请书/.test(d.template), '模板缺标题');
+  assert(/仲裁请求/.test(d.template) && /事实与理由/.test(d.template), '模板缺要素');
+  assert(/返还押金/.test(d.template), '模板未按命中风险生成请求事项');
+  return `${d.evidence.length} 组证据 / ${d.channels.length} 个渠道 / 模板 ${d.template.length} 字`;
+});
+check('投诉渠道对命中类型做推荐标记', () => {
+  const d = buildDispute(reports['03-agency-parttime.txt']);
+  const recommended = d.channels.filter((c) => c.recommended).map((c) => c.name);
+  assert(recommended.length > 0, '无推荐渠道');
+  return `推荐：${recommended.slice(0, 3).join('、')}`;
+});
+check('空命中也能生成可用模板', () => {
+  const d = buildDispute(analyze(CLEAN_SAMPLE));
+  assert(/支付拖欠的劳动报酬/.test(d.template), '缺兜底请求');
+  return '兜底正常';
+});
+
+// ---------- 6. HTTP 接口 ----------
+console.log('\n\x1b[1m[6] HTTP 接口\x1b[0m');
+
+function request(port, method, p, body) {
+  return new Promise((resolve, reject) => {
+    const payload = body ? Buffer.from(JSON.stringify(body)) : null;
+    const req = http.request(
+      { host: '127.0.0.1', port, method, path: p, headers: payload ? { 'Content-Type': 'application/json', 'Content-Length': payload.length } : {} },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString('utf8') }));
+      },
+    );
+    req.on('error', reject);
+    if (payload) req.write(payload);
+    req.end();
+  });
+}
+
+async function httpTests() {
+  process.env.PORT = '4317';
+  const server = require('../server');
+  await new Promise((r) => setTimeout(r, 300));
+  const port = 4317;
+
+  const run = async (name, fn) => {
+    try {
+      const detail = await fn();
+      pass += 1;
+      console.log(`  \x1b[32m✓\x1b[0m ${name}${detail ? `  \x1b[90m${detail}\x1b[0m` : ''}`);
+    } catch (err) {
+      fail += 1;
+      failures.push({ name, message: err.message });
+      console.log(`  \x1b[31m✗ ${name}\x1b[0m\n    \x1b[31m${err.message}\x1b[0m`);
+    }
+  };
+
+  await run('GET / 返回页面', async () => {
+    const r = await request(port, 'GET', '/');
+    assert(r.status === 200, `状态码 ${r.status}`);
+    assert(/兼职合同风险审查|合同体检/.test(r.body), '页面内容异常');
+    return `${r.body.length} 字节`;
+  });
+
+  await run('GET /api/health 正常', async () => {
+    const r = await request(port, 'GET', '/api/health');
+    const data = JSON.parse(r.body);
+    assert(r.status === 200 && data.ok && data.rules === 25, '健康检查异常');
+    return `rules=${data.rules}`;
+  });
+
+  await run('GET /api/samples 返回 3 份示例', async () => {
+    const r = await request(port, 'GET', '/api/samples');
+    const data = JSON.parse(r.body);
+    assert(data.samples.length === 3, `示例数量 ${data.samples.length}`);
+    return data.samples.map((s) => s.title.slice(0, 14)).join(' | ');
+  });
+
+  await run('POST /api/analyze 返回体检报告', async () => {
+    const text = fs.readFileSync(path.join(__dirname, 'fixtures', '01-campus-promotion.txt'), 'utf8');
+    const r = await request(port, 'POST', '/api/analyze', { text });
+    const data = JSON.parse(r.body);
+    assert(r.status === 200 && data.ok, `状态码 ${r.status}`);
+    assert(data.meta.total === 7, `命中数量 ${data.meta.total}`);
+    return `评分 ${data.meta.score} / ${data.meta.grade}`;
+  });
+
+  await run('POST /api/analyze 空文本返回 400', async () => {
+    const r = await request(port, 'POST', '/api/analyze', { text: '' });
+    assert(r.status === 400, `状态码 ${r.status}`);
+    return JSON.parse(r.body).error;
+  });
+
+  await run('POST /api/dispute 生成纠纷材料', async () => {
+    const text = fs.readFileSync(path.join(__dirname, 'fixtures', '03-agency-parttime.txt'), 'utf8');
+    const r = await request(port, 'POST', '/api/dispute', { text });
+    const data = JSON.parse(r.body);
+    assert(r.status === 200 && data.template.includes('仲裁'), '生成失败');
+    return `${data.evidence.length} 组证据`;
+  });
+
+  await run('静态资源不可目录穿越', async () => {
+    const r = await request(port, 'GET', '/../server.js');
+    assert(r.status === 403 || r.status === 404, `状态码 ${r.status}`);
+    return `已拦截（${r.status}）`;
+  });
+
+  await run('不存在的接口返回 JSON 404', async () => {
+    const r = await request(port, 'POST', '/api/nope', {});
+    assert(r.status === 404, `状态码 ${r.status}`);
+    return 'ok';
+  });
+
+  // ---------- 7. 图片 OCR ----------
+  console.log('\n\x1b[1m[7] 图片识别（OCR）\x1b[0m');
+  const OCR_DIR = path.join(__dirname, 'fixtures', 'images');
+  const imgData = (name) => `data:image/png;base64,${fs.readFileSync(path.join(OCR_DIR, name)).toString('base64')}`;
+
+  await run('GET /api/ocr/status 报告引擎可用', async () => {
+    const r = await request(port, 'GET', '/api/ocr/status');
+    const d = JSON.parse(r.body);
+    assert(r.status === 200 && d.available, `不可用：${(d.missing || []).join('、')}`);
+    assert(d.maxImages === 6, '缺少数量上限');
+    return `${d.engine} · ${d.langs.join('+')}`;
+  });
+
+  let mergedOcr = '';
+  await run('两张合同照片按顺序识别并合并', async () => {
+    const texts = [];
+    for (const name of ['contract-page-1.png', 'contract-page-2.png']) {
+      const r = await request(port, 'POST', '/api/ocr', { image: imgData(name) });
+      const d = JSON.parse(r.body);
+      assert(r.status === 200 && d.ok, `${name} 识别失败：${r.status} ${d.error || ''}`);
+      assert(d.confidence > 60, `${name} 置信度过低：${d.confidence}`);
+      texts.push(d.text);
+    }
+    mergedOcr = texts.join('\n\n');
+    ['押金', '服装费', '罚款', '肖像'].forEach((kw) => {
+      assert(mergedOcr.includes(kw), `规范文本中未识别出「${kw}」`);
+    });
+    return `${mergedOcr.length} 字，首张包含「${texts[0].split('\n')[0]}」`;
+  });
+
+  await run('OCR 合并文本可直接出报告（上传→扫描全链路）', async () => {
+    const r = await request(port, 'POST', '/api/analyze', { text: mergedOcr });
+    const d = JSON.parse(r.body);
+    assert(r.status === 200 && d.ok, '分析失败');
+    const ids = d.findings.map((f) => f.id);
+    ['deposit', 'uniform_fee', 'salary_vague', 'late_fine', 'quit_deduct', 'portrait_forever', 'oral_promise'].forEach((id) => {
+      assert(ids.includes(id), `漏检 ${id}｜实际：${ids.join(', ')}`);
+    });
+    return `评分 ${d.meta.score}，命中 ${ids.length} 条（红 ${d.meta.counts.red} / 高 ${d.meta.counts.high} / 注 ${d.meta.counts.notice}）`;
+  });
+
+  await run('空白图片：明确提示识别不出字（422）', async () => {
+    const r = await request(port, 'POST', '/api/ocr', { image: imgData('blank.png') });
+    const d = JSON.parse(r.body);
+    assert(r.status === 422, `状态码 ${r.status}`);
+    assert(d.code === 'NO_TEXT' && /没有识别出可用文字/.test(d.error), '提示不明确');
+    return d.error.slice(0, 24) + '…';
+  });
+
+  await run('非图片数据被拒绝（400）', async () => {
+    const fake = `data:image/png;base64,${Buffer.from('这不是图片而是纯文本内容'.repeat(20)).toString('base64')}`;
+    const r = await request(port, 'POST', '/api/ocr', { image: fake });
+    const d = JSON.parse(r.body);
+    assert(r.status === 400 && d.code === 'BAD_IMAGE', `状态码 ${r.status}`);
+    return d.error;
+  });
+
+  await run('OCR 之后文字录入接口仍正常（回归）', async () => {
+    const r = await request(port, 'POST', '/api/analyze', { text: CLEAN_SAMPLE });
+    const d = JSON.parse(r.body);
+    assert(r.status === 200 && d.ok && d.findings.length === 0, '文字录入流程受影响');
+    return `干净合同评分 ${d.meta.score}`;
+  });
+
+  server.close();
+  try {
+    await require('../src/ocr').shutdown();
+  } catch (e) {
+    /* 关闭失败不影响结论 */
+  }
+}
+
+httpTests().then(() => {
+  console.log('\n\x1b[1m自测结果\x1b[0m');
+  console.log(`  通过 ${pass} 项，失败 ${fail} 项`);
+  if (fail) {
+    failures.forEach((f) => console.log(`  \x1b[31m- ${f.name}: ${f.message}\x1b[0m`));
+    process.exit(1);
+  }
+  console.log('  \x1b[32m全部通过\x1b[0m\n');
+  process.exit(0);
+});

@@ -1,0 +1,264 @@
+/**
+ * 规则匹配引擎
+ * - 只做确定性的关键词 / 正则匹配，不依赖任何模型或外部 API；
+ * - 输出命中位置（字符偏移），前端据此在原文中高亮；
+ * - 输入文本仅在本进程内存中处理，不写磁盘、不写日志。
+ */
+
+const { RULES } = require('./rules');
+
+const LEVEL_META = {
+  red: { label: '红线', weight: 12, desc: '涉嫌违反法律强制性规定，建议直接拒绝或要求删除' },
+  high: { label: '高风险', weight: 6, desc: '明显不利条款，建议谈判修改后再签' },
+  notice: { label: '注意', weight: 2, desc: '表述含糊或存在隐患，建议补充明确' },
+};
+
+const CN_NUM = {
+  一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5,
+  六: 6, 七: 7, 八: 8, 九: 9, 十: 10,
+};
+
+function toInt(raw) {
+  if (!raw) return NaN;
+  const s = String(raw).trim();
+  if (/^\d+$/.test(s)) return parseInt(s, 10);
+  if (s.length === 1 && CN_NUM[s]) return CN_NUM[s];
+  // 十一 ~ 九十九
+  const m = s.match(/^([一二两三四五六七八九])?十([一二三四五六七八九])?$/);
+  if (m) {
+    const tens = m[1] ? CN_NUM[m[1]] : 1;
+    const ones = m[2] ? CN_NUM[m[2]] : 0;
+    return tens * 10 + ones;
+  }
+  return NaN;
+}
+
+/** 把命中位置扩展到整句，并返回裁剪后的精确偏移 */
+function expandToSentence(text, start, end, maxLen = 160) {
+  let s = start;
+  while (s > 0 && !/[。；！？\n]/.test(text[s - 1])) s -= 1;
+  let e = end;
+  while (e < text.length && !/[。；！？\n]/.test(text[e])) e += 1;
+  if (e < text.length && /[。；！？]/.test(text[e])) e += 1;
+
+  if (e - s > maxLen) {
+    // 过长时以命中点为中心截取
+    const pad = Math.floor((maxLen - (end - start)) / 2);
+    s = Math.max(s, start - Math.max(pad, 0));
+    e = Math.min(e, end + Math.max(pad, 0));
+  }
+
+  const raw = text.slice(s, e);
+  const lead = raw.length - raw.trimStart().length;
+  const trail = raw.length - raw.trimEnd().length;
+  return { start: s + lead, end: e - trail, text: raw.trim() };
+}
+
+/** 在一段文本上跑单条规则的普通正则 */
+function matchPatterns(text, patterns, limit = 3) {
+  const hits = [];
+  for (const pattern of patterns) {
+    const re = new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`);
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      if (!m[0]) { re.lastIndex += 1; continue; }
+      const start = m.index;
+      const end = m.index + m[0].length;
+      if (hits.some((h) => start < h.end && end > h.start)) continue;
+      hits.push({ start, end });
+      if (hits.length >= limit) break;
+    }
+    if (hits.length >= limit) break;
+  }
+  return hits.sort((a, b) => a.start - b.start);
+}
+
+/** 试用期是否超长 */
+function checkProbation(text) {
+  const keywordRe = /(试用期|试岗期|试工期|见习期|考察期)/g;
+  const hits = [];
+  let k;
+  while ((k = keywordRe.exec(text)) !== null) {
+    // 在关键词前后各取一段窗口，找最接近的「N 个月」
+    const winStart = Math.max(0, k.index - 18);
+    const winEnd = Math.min(text.length, k.index + k[0].length + 26);
+    const win = text.slice(winStart, winEnd);
+    const numRe = /([0-9]{1,2}|[一二两三四五六七八九十]{1,3})\s*个?月/g;
+    let best = null;
+    let nm;
+    while ((nm = numRe.exec(win)) !== null) {
+      const absStart = winStart + nm.index;
+      const dist = Math.abs(absStart - k.index);
+      if (!best || dist < best.dist) best = { dist, months: toInt(nm[1]), start: absStart, end: absStart + nm[0].length };
+    }
+    if (!best || !Number.isFinite(best.months)) continue;
+    const months = best.months;
+
+    let termMonths = NaN;
+    // 优先按起止日期推算期限
+    const range = text.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})?\s*日?\s*(?:至|到|—|－|-|~|～)\s*(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})?/);
+    if (range) {
+      const a = new Date(Number(range[1]), Number(range[2]) - 1, Number(range[3] || 1));
+      const b = new Date(Number(range[4]), Number(range[5]) - 1, Number(range[6] || 1));
+      const diff = (b - a) / (1000 * 60 * 60 * 24 * 30.44);
+      if (diff > 0) termMonths = Math.max(1, Math.round(diff));
+    }
+    // 再按「期限为 N 年 / N 个月」识别（避免把年份数字误当期限）
+    if (!Number.isFinite(termMonths)) {
+      const term = text.match(/(?:合同期限|协议期限|合同期|协议期|期限|有效期)[^。；\n\d]{0,4}([0-9]{1,2}|[一二两三四五六七八九十]{1,3})\s*(年|个月|月)/);
+      if (term) {
+        const n = toInt(term[1]);
+        if (Number.isFinite(n)) termMonths = term[2] === '年' ? n * 12 : n;
+      }
+    }
+
+    let allowed = 6; // 无法判断合同期限时，只用 6 个月硬上限兜底
+    let detail;
+    if (Number.isFinite(termMonths)) {
+      if (termMonths < 3) allowed = 0;
+      else if (termMonths < 12) allowed = 1;
+      else if (termMonths < 36) allowed = 2;
+      else allowed = 6;
+      detail = `协议期限约 ${termMonths} 个月，法定试用期上限 ${allowed} 个月，实际约定 ${months} 个月。`;
+    } else {
+      detail = `未识别到明确的合同期限，按法定最长 6 个月上限判断，实际约定 ${months} 个月。`;
+    }
+
+    if (months > allowed) {
+      hits.push({ start: Math.min(k.index, best.start), end: Math.max(k.index + k[0].length, best.end), detail });
+    }
+    if (hits.length >= 2) break;
+  }
+  return hits;
+}
+
+/** 离职通知期是否超过 30 日 */
+function checkNotice(text) {
+  const hits = [];
+  const re = /提前[^。；\n]{0,12}?([0-9]{1,3}|[一二两三四五六七八九十]{1,3})\s*(个月|月|天|日)/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const n = toInt(m[1]);
+    if (!Number.isFinite(n)) continue;
+    const days = /月/.test(m[2]) ? n * 30 : n;
+    const sent = expandToSentence(text, m.index, m.index + m[0].length, 120).text;
+    if (!/(离职|辞职|解除|离任|退出|终止)/.test(sent)) continue;
+    if (days <= 30) continue;
+    hits.push({
+      start: m.index,
+      end: m.index + m[0].length,
+      detail: `约定提前 ${m[1]}${m[2]}（约 ${days} 天），超过《劳动合同法》第三十七条规定的 30 日上限。`,
+    });
+    if (hits.length >= 2) break;
+  }
+  return hits;
+}
+
+const CUSTOM_CHECKS = {
+  probation: checkProbation,
+  notice: checkNotice,
+};
+
+/** 分析主入口 */
+function analyze(text, options = {}) {
+  const source = String(text || '').replace(/\r\n?/g, '\n').slice(0, 60000);
+  const findings = [];
+
+  for (const rule of RULES) {
+    const rawHits = rule.check
+      ? CUSTOM_CHECKS[rule.check](source)
+      : matchPatterns(source, rule.patterns);
+
+    if (!rawHits.length) continue;
+
+    const snippets = rawHits.slice(0, 3).map((h) => {
+      const s = expandToSentence(source, h.start, h.end);
+      const hitStart = Math.max(0, Math.min(s.text.length, h.start - s.start));
+      const hitEnd = Math.max(hitStart, Math.min(s.text.length, h.end - s.start));
+      return { start: s.start, end: s.end, text: s.text, hit: { start: hitStart, end: hitEnd }, detail: h.detail || '' };
+    });
+
+    findings.push({
+      id: rule.id,
+      name: rule.name,
+      level: rule.level,
+      levelLabel: LEVEL_META[rule.level].label,
+      category: rule.category,
+      position: snippets[0].start,
+      snippets,
+      explain: rule.explain,
+      basis: rule.basis || [],
+      fix: rule.fix,
+      script: rule.script,
+      evidence: rule.evidence || [],
+      claims: rule.claims || [],
+      claimKey: rule.claimKey || '',
+    });
+  }
+
+  // 排序：等级优先，其次按原文位置
+  const levelOrder = { red: 0, high: 1, notice: 2 };
+  findings.sort((a, b) => levelOrder[a.level] - levelOrder[b.level] || a.position - b.position);
+
+  const counts = { red: 0, high: 0, notice: 0 };
+  findings.forEach((f) => { counts[f.level] += 1; });
+
+  const penalty = findings.reduce((sum, f) => sum + LEVEL_META[f.level].weight, 0);
+  const score = Math.max(0, 100 - penalty);
+  const grade = gradeOf(score, counts);
+
+  const highlights = [];
+  findings.forEach((f) => {
+    f.snippets.forEach((s) => {
+      highlights.push({ start: s.start, end: s.end, level: f.level, ruleId: f.id });
+    });
+  });
+  highlights.sort((a, b) => a.start - b.start || b.end - a.end);
+
+  return {
+    ok: true,
+    meta: {
+      id: reportId(source),
+      createdAt: new Date().toISOString(),
+      chars: source.length,
+      score,
+      grade: grade.name,
+      gradeKey: grade.key,
+      levelOrder,
+      counts,
+      total: findings.length,
+      rulesetSize: RULES.length,
+      ruleCoverage: Math.round((findings.length / RULES.length) * 100),
+    },
+    highlights,
+    findings,
+    notes: options.notes || defaultNotes(),
+  };
+}
+
+function gradeOf(score, counts) {
+  if (counts.red >= 3) return { key: 'critical', name: '高危' };
+  if (score >= 85) return { key: 'good', name: '基本健康' };
+  if (score >= 70) return { key: 'watch', name: '存在隐患' };
+  if (score >= 50) return { key: 'risky', name: '风险较高' };
+  return { key: 'critical', name: '高危' };
+}
+
+function reportId(source) {
+  // 仅用于报告编号展示，不做存储
+  let h = 0;
+  for (let i = 0; i < source.length; i += 1) {
+    h = (h * 31 + source.charCodeAt(i)) % 2176782336;
+  }
+  return `CT-${h.toString(36).toUpperCase().padStart(6, '0').slice(-6)}`;
+}
+
+function defaultNotes() {
+  return [
+    '本报告由本地规则引擎生成（25 条规则），不上传、不保存你的合同文本，关闭页面即清除。',
+    '大学生兼职、勤工助学在多数情形下不认定为劳动关系（劳部发〔1995〕309 号第 12 条），报告中的劳动法条文按「参照适用」理解；实习协议可同时参照《职业学校学生实习管理规定》。',
+    '规则匹配可能存在漏判或误判，标注「需人工确认」的条文号请以官方发布文本为准。本报告不构成法律意见，重大金额或人身伤害纠纷建议咨询当地法律援助中心（12348）。',
+  ];
+}
+
+module.exports = { analyze, LEVEL_META, expandToSentence, toInt, RULES };

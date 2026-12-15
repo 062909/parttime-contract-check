@@ -1,0 +1,23 @@
+{
+  "name": "parttime-contract-checkup",
+  "version": "0.1.0",
+  "private": true,
+  "description": "兼职合同风险审查 MVP：粘贴合同/招聘信息，输出分级体检报告、谈判话术与纠纷材料",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node test/run-tests.js",
+    "setup:ocr": "node scripts/setup-ocr.js",
+    "postinstall": "node scripts/setup-ocr.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@tesseract.js-data/chi_sim": "^1.0.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "tesseract.js": "^6.0.1"
+  }
+}

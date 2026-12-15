@@ -1,0 +1,23 @@
+# 依赖
+node_modules/
+
+# OCR 语言包（由 npm install / npm run setup:ocr 自动生成）
+data/tessdata/
+
+# 日志与临时文件
+*.log
+npm-debug.log*
+yarn-error.log*
+.DS_Store
+Thumbs.db
+*.tmp
+tmp-*
+.screenshots/
+
+# 用户上传（只读存放区，不入库）
+.uploads/
+
+# 编辑器
+.idea/
+.vscode/
+*.swp
