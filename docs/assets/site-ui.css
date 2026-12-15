@@ -1,0 +1,277 @@
+/**
+ * 兼职合同体检 · 静态版 UI 增强样式（docs / 单文件版共用）
+ * 与 public/styles.css 叠加使用：只新增类名，不覆盖原有版式。
+ */
+
+/* ================= 首页：一句话说明 + 四张能力卡 ================= */
+
+.hero-note {
+  max-width: 46em !important;
+  font-size: 15.5px !important;
+  color: #4c5158;
+  margin: 0 0 20px;
+}
+.hero-note strong { color: var(--ink); box-shadow: inset 0 -6px 0 rgba(173, 53, 42, .14); }
+
+.cap-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 0 0 20px;
+}
+
+.cap-card {
+  position: relative;
+  background: #fffefa;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--ink);
+  padding: 13px 14px 12px;
+  border-radius: 2px;
+}
+.cap-card:nth-child(1) { border-top-color: var(--red); }
+.cap-card:nth-child(2) { border-top-color: var(--good); }
+.cap-card:nth-child(3) { border-top-color: var(--high); }
+.cap-card:nth-child(4) { border-top-color: var(--notice); }
+
+.cap-no {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: .16em;
+  color: var(--faint);
+}
+.cap-card h3 {
+  font-family: var(--serif);
+  font-size: 15.5px;
+  margin: 5px 0 5px;
+  line-height: 1.4;
+}
+.cap-card p {
+  margin: 0;
+  font-size: 12.6px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* ================= 首页：三步说明 ================= */
+
+.steps {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  background: rgba(255, 253, 247, .72);
+  border: 1px dashed var(--line);
+  border-radius: 2px;
+}
+.step-no {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fffdf7;
+  font-family: var(--mono);
+  font-size: 12px;
+  display: grid;
+  place-items: center;
+  margin-top: 1px;
+}
+.step b { display: block; font-size: 13.8px; }
+.step span.step-text { display: block; font-size: 12.4px; color: var(--muted); line-height: 1.55; }
+
+/* ================= 首页：先看样例报告 ================= */
+
+.quick-demo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 0 0 6px;
+}
+.btn-demo {
+  padding: 11px 22px;
+  font-size: 14.5px;
+  box-shadow: 0 6px 16px -10px rgba(173, 53, 42, .9);
+}
+.quick-demo-hint {
+  font-size: 12.6px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+/* ================= 报告区导航 ================= */
+
+.rep-nav {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 8px;
+  margin-bottom: 14px;
+  background: rgba(255, 253, 247, .95);
+  backdrop-filter: blur(6px);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  position: sticky;
+  top: var(--nav-top, 0px);
+  z-index: 18;
+  scroll-margin-top: var(--nav-top, 0px);
+}
+.rep-nav-item {
+  flex: none;
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: #fff;
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .12s, border-color .12s;
+}
+.rep-nav-item:hover { background: var(--ink); border-color: var(--ink); color: #fffdf7; }
+.rep-nav-item[data-nav="dispute"] { border-color: var(--red); color: var(--red); }
+.rep-nav-item[data-nav="dispute"]:hover { background: var(--red); color: #fff; }
+
+/* ================= 风险条目：默认全展开 ================= */
+
+.finding .finding-body { display: block; }
+.finding-head { cursor: default; }
+.finding .chevron { display: none; }
+.finding-head:hover { background: none; }
+
+/* 修改建议 / 话术 用高亮区块直接露出 */
+.finding .block-fix {
+  background: var(--good-bg);
+  border-left: 3px solid var(--good);
+  padding: 10px 12px;
+  margin-top: 14px;
+}
+.finding .block-script {
+  background: #f7f4ea;
+  border-left: 3px solid var(--ink);
+  padding: 10px 12px;
+  margin-bottom: 4px;
+}
+.finding .block-fix .block-label,
+.finding .block-script .block-label {
+  color: var(--ink);
+  font-weight: 700;
+  letter-spacing: .1em;
+}
+.finding .block-script .script-box { margin-top: 6px; }
+
+/* 显眼的复制按钮 */
+.copy-btn-strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 7px 16px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: #fffdf7;
+  font: inherit;
+  font-size: 13px;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background .12s, transform .12s;
+}
+.copy-btn-strong:hover { background: #000; transform: translateY(-1px); }
+.copy-btn-strong.is-done { background: var(--good); border-color: var(--good); }
+.finding .copy-btn-strong { position: static; margin-top: 8px; }
+
+/* ================= 汇总区：修改建议 / 谈判话术 ================= */
+
+.agg-sec { margin-top: 30px; }
+
+/* 锚点跳转时为吸顶导航留出空间 */
+#sec-risks,
+#sec-source,
+#sec-fixes,
+#sec-scripts { scroll-margin-top: calc(var(--nav-top, 0px) + 56px); }
+
+.agg-list { display: flex; flex-direction: column; gap: 10px; }
+
+.agg-item {
+  background: #fffefa;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--faint);
+  padding: 12px 14px;
+  border-radius: 2px;
+}
+.agg-item[data-level="red"] { border-left-color: var(--red); }
+.agg-item[data-level="high"] { border-left-color: var(--high); }
+.agg-item[data-level="notice"] { border-left-color: var(--notice); }
+
+.agg-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.agg-head h4 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 14.8px;
+  font-weight: 700;
+  flex: 1;
+  min-width: 8em;
+}
+.agg-text {
+  margin: 8px 0 0;
+  font-size: 13.6px;
+  line-height: 1.72;
+  color: #3f444b;
+  white-space: pre-wrap;
+}
+#sec-fixes .agg-text::before { content: "→ "; color: var(--good); font-weight: 700; }
+
+/* ================= 移动端 ================= */
+
+@media (max-width: 860px) {
+  .cap-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .steps { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 720px) {
+  .hero-note { font-size: 14.5px !important; margin-bottom: 16px; }
+  .cap-card { padding: 11px 11px 10px; }
+  .cap-card h3 { font-size: 14.2px; }
+  .cap-card p { font-size: 11.8px; }
+  .step { padding: 9px 11px; }
+  .quick-demo { gap: 8px; }
+  .quick-demo-hint { font-size: 12px; }
+  .btn-demo { width: 100%; }
+
+  /* 移动端不再堆四段说明文字，正文已由能力卡与三步说明覆盖 */
+  .hint-grid { display: none; }
+
+  .rep-nav { gap: 5px; padding: 7px; }
+  .rep-nav-item { padding: 6px 10px; font-size: 12.4px; }
+
+  .finding .block-fix,
+  .finding .block-script { padding: 9px 10px; }
+  .agg-item { padding: 11px 12px; }
+  .agg-text { font-size: 13px; }
+}
+
+/* ================= 打印 ================= */
+
+@media print {
+  .rep-nav,
+  .quick-demo,
+  .cap-grid,
+  .steps { display: none !important; }
+
+  .finding .block-fix,
+  .finding .block-script { background: #fff !important; border-left: 1px solid #bbb; }
+  .copy-btn-strong { display: none !important; }
+  .agg-item { break-inside: avoid; }
+  .agg-text { font-size: 9.8pt; }
+}

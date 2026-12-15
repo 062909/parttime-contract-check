@@ -7,6 +7,7 @@
   <meta name="description" content="粘贴兼职或实习合同、招聘信息，自动生成合同体检报告：标出红线与高风险条款，给出法律依据、修改建议和谈判话术。纯静态页面，规则引擎在浏览器内运行。" />
   <!-- build:css -->
   <link rel="stylesheet" href="assets/app.css" />
+  <link rel="stylesheet" href="assets/site-ui.css" />
   <!-- /build:css -->
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🩺</text></svg>" />
   <!-- static-only:start -->
@@ -66,8 +67,51 @@
     <!-- ============ 录入 ============ -->
     <section class="view is-active" id="view-input">
       <div class="intro">
-        <h2>把合同贴进来，先做一次「体检」</h2>
-        <p>支持粘贴兼职协议、实习协议、劳务协议或招聘信息里的条款描述，也可以<strong>直接上传合同照片 / 截图</strong>（jpg、png、webp），由<strong>浏览器端 OCR</strong> 识别成文字后<strong>先给你核对修改，再开始扫描</strong>。<strong>所有规则比对、报告生成都在你的浏览器里完成，合同文本与图片不会上传任何服务器。</strong></p>
+        <h2>签之前，先给兼职合同做一次「体检」</h2>
+        <p class="hero-note">把兼职 / 实习合同或招聘信息贴进来，30 秒内标出红线条款，并给出<strong>逐条修改建议</strong>和<strong>可直接复制的谈判话术</strong>。</p>
+
+        <div class="cap-grid">
+          <div class="cap-card">
+            <span class="cap-no">01</span>
+            <h3>风险条款扫描</h3>
+            <p>25 条规则逐条比对，红线 / 高风险 / 注意三级定位到原文</p>
+          </div>
+          <div class="cap-card">
+            <span class="cap-no">02</span>
+            <h3>逐条修改建议</h3>
+            <p>每条风险都给出「改成什么」，可以照抄进合同</p>
+          </div>
+          <div class="cap-card">
+            <span class="cap-no">03</span>
+            <h3>可复制的谈判话术</h3>
+            <p>一句话怎么跟对方谈，点「复制」就能发出去</p>
+          </div>
+          <div class="cap-card">
+            <span class="cap-no">04</span>
+            <h3>纠纷证据与仲裁材料</h3>
+            <p>证据清单、投诉渠道、仲裁申请书模板一次生成</p>
+          </div>
+        </div>
+
+        <ol class="steps">
+          <li class="step">
+            <span class="step-no">1</span>
+            <span><b>粘贴或传图</b><span class="step-text">贴文字，或上传合同照片</span></span>
+          </li>
+          <li class="step">
+            <span class="step-no">2</span>
+            <span><b>核对文字</b><span class="step-text">改错别字、补漏掉的条款</span></span>
+          </li>
+          <li class="step">
+            <span class="step-no">3</span>
+            <span><b>看体检报告</b><span class="step-text">风险、建议、话术、纠纷材料</span></span>
+          </li>
+        </ol>
+
+        <div class="quick-demo">
+          <button class="btn btn-primary btn-demo" id="btn-sample-report" type="button">先看样例报告</button>
+          <span class="quick-demo-hint">没有合同也能看效果：自动载入一份示例协议并生成完整报告</span>
+        </div>
       </div>
 
       <div class="editor-card">
@@ -198,6 +242,7 @@
   <script src="assets/samples.js"></script>
   <script src="assets/local-api.js"></script>
   <script src="assets/app.js"></script>
+  <script src="assets/site-ui.js"></script>
   <!-- /build:js -->
 </body>
 </html>

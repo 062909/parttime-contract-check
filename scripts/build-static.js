@@ -101,23 +101,25 @@ window.OFFERCHECK_SAMPLES = ${JSON.stringify(samples, null, 2)};
 /* ---------- 3. 单文件 HTML ---------- */
 
 function stripStaticOnly(html) {
-  return html.replace(/[ \t]*<!-- static-only:start -->[\s\S]*?<!-- static-only:end -->\n?/g, '');
+  return html.replace(/[ \t]*<!-- static-only:start -->[\s\S]*?<!-- static-only:end -->\n?/g, () => '');
 }
 
 function inlineBlock(html, name, replacement) {
   const re = new RegExp(`[ \\t]*<!-- build:${name} -->[\\s\\S]*?<!-- /build:${name} -->`);
   if (!re.test(html)) throw new Error(`docs/index.html 缺少 <!-- build:${name} --> 标记`);
-  return html.replace(re, replacement);
+  /* 必须用函数替换：字符串替换会把内联代码里的 $$ / $& 当转义符，悄悄改坏源码 */
+  return html.replace(re, () => replacement);
 }
 
 const escapeScript = (code) => code.replace(/<\/script/gi, '<\\/script');
 
 function buildSingleFile() {
-  const css = read(path.join(PUBLIC, 'styles.css'));
+  const css = [read(path.join(PUBLIC, 'styles.css')), read(path.join(ASSETS, 'site-ui.css'))].join('\n\n');
   const appJs = read(path.join(PUBLIC, 'app.js'));
   const engineJs = read(path.join(ASSETS, 'engine-bundle.js'));
   const samplesJs = read(path.join(ASSETS, 'samples.js'));
   const localApiJs = read(path.join(ASSETS, 'local-api.js'));
+  const siteUiJs = read(path.join(ASSETS, 'site-ui.js'));
 
   let html = read(path.join(DOCS, 'index.html'));
   html = stripStaticOnly(html);
@@ -130,6 +132,7 @@ function buildSingleFile() {
     `<script>\n${escapeScript(samplesJs)}\n  </script>`,
     `<script>\n${escapeScript(localApiJs)}\n  </script>`,
     `<script>\n${escapeScript(appJs)}\n  </script>`,
+    `<script>\n${escapeScript(siteUiJs)}\n  </script>`,
   ].join('\n  ');
 
   html = inlineBlock(html, 'js', scripts);

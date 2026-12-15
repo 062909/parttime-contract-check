@@ -98,6 +98,8 @@ npm test             # node test/run-tests.js
 
 `docs/` 是一个可以直接托管的纯静态站点：没有任何后端调用，规则匹配、报告生成、纠纷材料全部在浏览器内完成。
 
+首页给出「这是什么 + 四项能力（风险扫描 / 修改建议 / 谈判话术 / 纠纷材料）+ 三步用法」，并提供「先看样例报告」按钮：一键载入内置示例、自动扫描并跳到报告，没有合同也能先看到完整效果。报告页顶部有「风险清单 / 修改建议 / 谈判话术 / 纠纷材料」导航，每条风险的修改建议与话术默认全部展开，并可按区块汇总复制。
+
 ### 目录结构
 
 ```
@@ -108,6 +110,8 @@ docs/
 ├── assets/
 │   ├── app.css                   # 由 public/styles.css 复制
 │   ├── app.js                    # 由 public/app.js 复制（前端交互，两端共用）
+│   ├── site-ui.css               # 静态版 UI 增强样式（能力卡、报告导航、建议/话术区块）
+│   ├── site-ui.js                # 静态版 UI 增强逻辑（样例报告、全部展开、汇总区）
 │   ├── engine-bundle.js          # 由 src/{rules,engine,dispute}.js 打包，暴露 window.OfferCheck
 │   ├── samples.js                # 内置示例合同（来自 test/fixtures）
 │   └── local-api.js              # 浏览器内实现 /api/*（接管 window.fetch）

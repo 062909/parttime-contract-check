@@ -662,6 +662,285 @@ pre.template {
   a { text-decoration: none; color: #000; }
 }
 
+
+/**
+ * 兼职合同体检 · 静态版 UI 增强样式（docs / 单文件版共用）
+ * 与 public/styles.css 叠加使用：只新增类名，不覆盖原有版式。
+ */
+
+/* ================= 首页：一句话说明 + 四张能力卡 ================= */
+
+.hero-note {
+  max-width: 46em !important;
+  font-size: 15.5px !important;
+  color: #4c5158;
+  margin: 0 0 20px;
+}
+.hero-note strong { color: var(--ink); box-shadow: inset 0 -6px 0 rgba(173, 53, 42, .14); }
+
+.cap-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 0 0 20px;
+}
+
+.cap-card {
+  position: relative;
+  background: #fffefa;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--ink);
+  padding: 13px 14px 12px;
+  border-radius: 2px;
+}
+.cap-card:nth-child(1) { border-top-color: var(--red); }
+.cap-card:nth-child(2) { border-top-color: var(--good); }
+.cap-card:nth-child(3) { border-top-color: var(--high); }
+.cap-card:nth-child(4) { border-top-color: var(--notice); }
+
+.cap-no {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: .16em;
+  color: var(--faint);
+}
+.cap-card h3 {
+  font-family: var(--serif);
+  font-size: 15.5px;
+  margin: 5px 0 5px;
+  line-height: 1.4;
+}
+.cap-card p {
+  margin: 0;
+  font-size: 12.6px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* ================= 首页：三步说明 ================= */
+
+.steps {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  background: rgba(255, 253, 247, .72);
+  border: 1px dashed var(--line);
+  border-radius: 2px;
+}
+.step-no {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fffdf7;
+  font-family: var(--mono);
+  font-size: 12px;
+  display: grid;
+  place-items: center;
+  margin-top: 1px;
+}
+.step b { display: block; font-size: 13.8px; }
+.step span.step-text { display: block; font-size: 12.4px; color: var(--muted); line-height: 1.55; }
+
+/* ================= 首页：先看样例报告 ================= */
+
+.quick-demo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 0 0 6px;
+}
+.btn-demo {
+  padding: 11px 22px;
+  font-size: 14.5px;
+  box-shadow: 0 6px 16px -10px rgba(173, 53, 42, .9);
+}
+.quick-demo-hint {
+  font-size: 12.6px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+/* ================= 报告区导航 ================= */
+
+.rep-nav {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 8px;
+  margin-bottom: 14px;
+  background: rgba(255, 253, 247, .95);
+  backdrop-filter: blur(6px);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  position: sticky;
+  top: var(--nav-top, 0px);
+  z-index: 18;
+  scroll-margin-top: var(--nav-top, 0px);
+}
+.rep-nav-item {
+  flex: none;
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: #fff;
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .12s, border-color .12s;
+}
+.rep-nav-item:hover { background: var(--ink); border-color: var(--ink); color: #fffdf7; }
+.rep-nav-item[data-nav="dispute"] { border-color: var(--red); color: var(--red); }
+.rep-nav-item[data-nav="dispute"]:hover { background: var(--red); color: #fff; }
+
+/* ================= 风险条目：默认全展开 ================= */
+
+.finding .finding-body { display: block; }
+.finding-head { cursor: default; }
+.finding .chevron { display: none; }
+.finding-head:hover { background: none; }
+
+/* 修改建议 / 话术 用高亮区块直接露出 */
+.finding .block-fix {
+  background: var(--good-bg);
+  border-left: 3px solid var(--good);
+  padding: 10px 12px;
+  margin-top: 14px;
+}
+.finding .block-script {
+  background: #f7f4ea;
+  border-left: 3px solid var(--ink);
+  padding: 10px 12px;
+  margin-bottom: 4px;
+}
+.finding .block-fix .block-label,
+.finding .block-script .block-label {
+  color: var(--ink);
+  font-weight: 700;
+  letter-spacing: .1em;
+}
+.finding .block-script .script-box { margin-top: 6px; }
+
+/* 显眼的复制按钮 */
+.copy-btn-strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 7px 16px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: #fffdf7;
+  font: inherit;
+  font-size: 13px;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background .12s, transform .12s;
+}
+.copy-btn-strong:hover { background: #000; transform: translateY(-1px); }
+.copy-btn-strong.is-done { background: var(--good); border-color: var(--good); }
+.finding .copy-btn-strong { position: static; margin-top: 8px; }
+
+/* ================= 汇总区：修改建议 / 谈判话术 ================= */
+
+.agg-sec { margin-top: 30px; }
+
+/* 锚点跳转时为吸顶导航留出空间 */
+#sec-risks,
+#sec-source,
+#sec-fixes,
+#sec-scripts { scroll-margin-top: calc(var(--nav-top, 0px) + 56px); }
+
+.agg-list { display: flex; flex-direction: column; gap: 10px; }
+
+.agg-item {
+  background: #fffefa;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--faint);
+  padding: 12px 14px;
+  border-radius: 2px;
+}
+.agg-item[data-level="red"] { border-left-color: var(--red); }
+.agg-item[data-level="high"] { border-left-color: var(--high); }
+.agg-item[data-level="notice"] { border-left-color: var(--notice); }
+
+.agg-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.agg-head h4 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 14.8px;
+  font-weight: 700;
+  flex: 1;
+  min-width: 8em;
+}
+.agg-text {
+  margin: 8px 0 0;
+  font-size: 13.6px;
+  line-height: 1.72;
+  color: #3f444b;
+  white-space: pre-wrap;
+}
+#sec-fixes .agg-text::before { content: "→ "; color: var(--good); font-weight: 700; }
+
+/* ================= 移动端 ================= */
+
+@media (max-width: 860px) {
+  .cap-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .steps { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 720px) {
+  .hero-note { font-size: 14.5px !important; margin-bottom: 16px; }
+  .cap-card { padding: 11px 11px 10px; }
+  .cap-card h3 { font-size: 14.2px; }
+  .cap-card p { font-size: 11.8px; }
+  .step { padding: 9px 11px; }
+  .quick-demo { gap: 8px; }
+  .quick-demo-hint { font-size: 12px; }
+  .btn-demo { width: 100%; }
+
+  /* 移动端不再堆四段说明文字，正文已由能力卡与三步说明覆盖 */
+  .hint-grid { display: none; }
+
+  .rep-nav { gap: 5px; padding: 7px; }
+  .rep-nav-item { padding: 6px 10px; font-size: 12.4px; }
+
+  .finding .block-fix,
+  .finding .block-script { padding: 9px 10px; }
+  .agg-item { padding: 11px 12px; }
+  .agg-text { font-size: 13px; }
+}
+
+/* ================= 打印 ================= */
+
+@media print {
+  .rep-nav,
+  .quick-demo,
+  .cap-grid,
+  .steps { display: none !important; }
+
+  .finding .block-fix,
+  .finding .block-script { background: #fff !important; border-left: 1px solid #bbb; }
+  .copy-btn-strong { display: none !important; }
+  .agg-item { break-inside: avoid; }
+  .agg-text { font-size: 9.8pt; }
+}
+
   </style>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🩺</text></svg>" />
 </head>
@@ -686,8 +965,51 @@ pre.template {
     <!-- ============ 录入 ============ -->
     <section class="view is-active" id="view-input">
       <div class="intro">
-        <h2>把合同贴进来，先做一次「体检」</h2>
-        <p>支持粘贴兼职协议、实习协议、劳务协议或招聘信息里的条款描述，也可以<strong>直接上传合同照片 / 截图</strong>（jpg、png、webp），由<strong>浏览器端 OCR</strong> 识别成文字后<strong>先给你核对修改，再开始扫描</strong>。<strong>所有规则比对、报告生成都在你的浏览器里完成，合同文本与图片不会上传任何服务器。</strong></p>
+        <h2>签之前，先给兼职合同做一次「体检」</h2>
+        <p class="hero-note">把兼职 / 实习合同或招聘信息贴进来，30 秒内标出红线条款，并给出<strong>逐条修改建议</strong>和<strong>可直接复制的谈判话术</strong>。</p>
+
+        <div class="cap-grid">
+          <div class="cap-card">
+            <span class="cap-no">01</span>
+            <h3>风险条款扫描</h3>
+            <p>25 条规则逐条比对，红线 / 高风险 / 注意三级定位到原文</p>
+          </div>
+          <div class="cap-card">
+            <span class="cap-no">02</span>
+            <h3>逐条修改建议</h3>
+            <p>每条风险都给出「改成什么」，可以照抄进合同</p>
+          </div>
+          <div class="cap-card">
+            <span class="cap-no">03</span>
+            <h3>可复制的谈判话术</h3>
+            <p>一句话怎么跟对方谈，点「复制」就能发出去</p>
+          </div>
+          <div class="cap-card">
+            <span class="cap-no">04</span>
+            <h3>纠纷证据与仲裁材料</h3>
+            <p>证据清单、投诉渠道、仲裁申请书模板一次生成</p>
+          </div>
+        </div>
+
+        <ol class="steps">
+          <li class="step">
+            <span class="step-no">1</span>
+            <span><b>粘贴或传图</b><span class="step-text">贴文字，或上传合同照片</span></span>
+          </li>
+          <li class="step">
+            <span class="step-no">2</span>
+            <span><b>核对文字</b><span class="step-text">改错别字、补漏掉的条款</span></span>
+          </li>
+          <li class="step">
+            <span class="step-no">3</span>
+            <span><b>看体检报告</b><span class="step-text">风险、建议、话术、纠纷材料</span></span>
+          </li>
+        </ol>
+
+        <div class="quick-demo">
+          <button class="btn btn-primary btn-demo" id="btn-sample-report" type="button">先看样例报告</button>
+          <span class="quick-demo-hint">没有合同也能看效果：自动载入一份示例协议并生成完整报告</span>
+        </div>
       </div>
 
       <div class="editor-card">
@@ -3383,6 +3705,349 @@ window.OFFERCHECK_SAMPLES = [
   loadSamples();
   checkOcrStatus();
   $('#contract-text').focus();
+})();
+
+  </script>
+  <script>
+/**
+ * 兼职合同体检 · 静态版 UI 增强（docs / 单文件版共用）
+ *
+ * 只做「看得见」的改造，不改动 public/app.js 的原有逻辑：
+ *   1. 首页「先看样例报告」一键演示（载入样例 → 自动扫描 → 滚到报告）
+ *   2. 报告区导航 + 风险条目全部展开，修改建议与话术用高亮区块直接露出
+ *   3. 报告末尾追加「逐条修改建议」「谈判话术」两个汇总区，复制按钮更显眼
+ */
+(function () {
+  'use strict';
+
+  var doc = document;
+  var LEVEL_TEXT = { red: '红线', high: '高风险', notice: '注意' };
+  var demoRunning = false;
+
+  function $(sel, root) {
+    return (root || doc).querySelector(sel);
+  }
+
+  function $$(sel, root) {
+    return Array.prototype.slice.call((root || doc).querySelectorAll(sel));
+  }
+
+  /* ---------------- 1. 先看样例报告 ---------------- */
+
+  function loadSampleText() {
+    var list = window.OFFERCHECK_SAMPLES || [];
+    if (list.length) return list[0].text;
+    return '';
+  }
+
+  function waitFor(check, timeoutMs, onDone) {
+    var start = Date.now();
+    (function loop() {
+      if (check()) return onDone(true);
+      if (Date.now() - start > timeoutMs) return onDone(false);
+      setTimeout(loop, 80);
+    })();
+  }
+
+  function runDemo() {
+    if (demoRunning) return;
+    var ta = $('#contract-text');
+    var text = loadSampleText();
+    if (!ta || !text) {
+      window.alert('样例加载失败：找不到内置样例数据，请刷新页面重试。');
+      return;
+    }
+
+    demoRunning = true;
+    var btn = $('#btn-sample-report');
+    if (btn) {
+      btn.disabled = true;
+      btn.dataset.label = btn.textContent;
+      btn.textContent = '正在生成报告…';
+    }
+
+    ta.value = text;
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    $('#btn-analyze').click();
+
+    waitFor(function () {
+      return $('#view-report').classList.contains('is-active') && $$('.finding').length > 0;
+    }, 6000, function (ok) {
+      demoRunning = false;
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = btn.dataset.label || '先看样例报告';
+      }
+      if (!ok) {
+        var err = $('#error-box');
+        if (err && err.hidden) {
+          err.textContent = '样例报告生成超时，请确认页面已完整加载后重试。';
+          err.hidden = false;
+        }
+        return;
+      }
+      var nav = $('#report-nav');
+      if (nav) nav.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      else window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  function bindDemo() {
+    var btn = $('#btn-sample-report');
+    if (!btn) return;
+    btn.addEventListener('click', runDemo);
+  }
+
+  /* ---------------- 2. 全部展开，禁止折叠 ---------------- */
+
+  function keepAllOpen() {
+    $$('.finding').forEach(function (f) { f.classList.add('is-open'); });
+  }
+
+  function blockCollapse() {
+    /* 捕获阶段拦掉 app.js 的折叠点击，让每条风险的建议与话术始终可见 */
+    doc.addEventListener('click', function (e) {
+      var head = e.target.closest && e.target.closest('.finding-head');
+      if (head) {
+        e.stopPropagation();
+        e.preventDefault();
+        return;
+      }
+      var expandAll = e.target.id === 'btn-expand-all';
+      if (expandAll) {
+        e.stopPropagation();
+        e.preventDefault();
+        keepAllOpen();
+      }
+    }, true);
+  }
+
+  /* ---------------- 3. 给区块打标记，突出建议与话术 ---------------- */
+
+  function decorateFindings() {
+    $$('.finding').forEach(function (finding) {
+      finding.classList.add('is-open');
+      $$('.block', finding).forEach(function (block) {
+        var label = $('.block-label', block);
+        var text = label ? label.textContent.trim() : '';
+        if (text.indexOf('修改建议') >= 0) block.classList.add('block-fix');
+        if (text.indexOf('谈判话术') >= 0) {
+          block.classList.add('block-script');
+          var copy = $('.copy-btn', block);
+          if (copy) copy.classList.add('copy-btn-strong');
+        }
+      });
+    });
+  }
+
+  /* ---------------- 4. 报告导航 + 汇总区 ---------------- */
+
+  function collectFindings() {
+    return $$('#findings .finding').map(function (el) {
+      var card = {
+        level: el.getAttribute('data-level') || 'notice',
+        name: ($('.finding-name', el) || {}).textContent || '',
+        fix: ($('.fix', el) || {}).textContent || '',
+        script: '',
+      };
+      var box = $('.script-box p', el);
+      if (box) card.script = box.textContent.trim();
+      return card;
+    });
+  }
+
+  function makeButton(label, copyText, className) {
+    var btn = doc.createElement('button');
+    btn.type = 'button';
+    btn.className = className || 'copy-btn-strong';
+    btn.textContent = label;
+    btn.setAttribute('data-copy', copyText);
+    btn.classList.add('no-print');
+    return btn;
+  }
+
+  function buildAggregate(id, title, sub, items, pick, buttonLabel) {
+    var sec = doc.createElement('section');
+    sec.className = 'agg-sec';
+    sec.id = id;
+
+    var h = doc.createElement('h3');
+    h.className = 'section-title';
+    h.textContent = title;
+    var s = doc.createElement('span');
+    s.className = 'section-sub';
+    s.textContent = sub;
+    h.appendChild(s);
+    sec.appendChild(h);
+
+    var list = doc.createElement('div');
+    list.className = 'agg-list';
+
+    items.forEach(function (item, i) {
+      var row = doc.createElement('div');
+      row.className = 'agg-item';
+      row.setAttribute('data-level', item.level);
+
+      var head = doc.createElement('div');
+      head.className = 'agg-head';
+
+      var idx = doc.createElement('span');
+      idx.className = 'idx';
+      idx.textContent = String(i + 1).padStart(2, '0');
+
+      var badge = doc.createElement('span');
+      badge.className = 'badge ' + item.level;
+      badge.textContent = LEVEL_TEXT[item.level] || '注意';
+
+      var name = doc.createElement('h4');
+      name.textContent = item.name;
+
+      head.appendChild(idx);
+      head.appendChild(badge);
+      head.appendChild(name);
+      row.appendChild(head);
+
+      var p = doc.createElement('p');
+      p.className = 'agg-text';
+      p.textContent = pick(item);
+      row.appendChild(p);
+
+      row.appendChild(makeButton(buttonLabel, pick(item)));
+      list.appendChild(row);
+    });
+
+    sec.appendChild(list);
+    return sec;
+  }
+
+  function removeAggregate() {
+    $$('.agg-sec').forEach(function (el) { el.parentNode.removeChild(el); });
+  }
+
+  function buildReports() {
+    var findings = collectFindings();
+    var sheet = $('#report-sheet');
+    var foot = $('.sheet-foot');
+    if (!sheet || !foot) return;
+
+    removeAggregate();
+    if (!findings.length) return;
+
+    var fixes = buildAggregate(
+      'sec-fixes',
+      '三、逐条修改建议',
+      '把每一句替换成下面的写法，风险即刻消除',
+      findings,
+      function (it) { return it.fix; },
+      '复制建议'
+    );
+
+    var scripts = buildAggregate(
+      'sec-scripts',
+      '四、谈判话术',
+      '点「复制」直接发给对方，不用自己想措辞',
+      findings,
+      function (it) { return it.script; },
+      '复制话术'
+    );
+
+    foot.parentNode.insertBefore(fixes, foot);
+    foot.parentNode.insertBefore(scripts, foot);
+  }
+
+  function buildNav() {
+    var view = $('#view-report');
+    if (!view || $('#report-nav')) return;
+
+    var nav = doc.createElement('nav');
+    nav.id = 'report-nav';
+    nav.className = 'rep-nav no-print';
+    nav.setAttribute('aria-label', '报告内导航');
+
+    var links = [
+      { label: '风险清单', target: 'sec-risks' },
+      { label: '修改建议', target: 'sec-fixes' },
+      { label: '谈判话术', target: 'sec-scripts' },
+      { label: '纠纷材料', action: 'dispute' },
+    ];
+
+    links.forEach(function (item) {
+      var el = doc.createElement(item.action ? 'button' : 'a');
+      el.className = 'rep-nav-item';
+      el.textContent = item.label;
+
+      if (item.action === 'dispute') {
+        el.type = 'button';
+        el.setAttribute('data-nav', 'dispute');
+        el.addEventListener('click', function () {
+          $('#btn-to-dispute').click();
+        });
+      } else {
+        el.href = '#' + item.target;
+        el.setAttribute('data-nav', item.target);
+        el.addEventListener('click', function (e) {
+          e.preventDefault();
+          var target = doc.getElementById(item.target);
+          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      }
+      nav.appendChild(el);
+    });
+
+    var toolbar = $('.report-toolbar', view);
+    if (toolbar && toolbar.nextSibling) view.insertBefore(nav, toolbar.nextSibling);
+    else view.insertBefore(nav, view.firstChild);
+  }
+
+  function tagRiskHeading() {
+    var heads = $$('#view-report .section-title');
+    heads.forEach(function (h) {
+      if (h.textContent.indexOf('风险条款明细') >= 0) h.id = 'sec-risks';
+      if (h.textContent.indexOf('原文对照') >= 0) h.id = 'sec-source';
+    });
+  }
+
+  function refreshReport() {
+    tagRiskHeading();
+    buildNav();
+    decorateFindings();
+    buildReports();
+  }
+
+  /* ---------------- 5. 监听报告重绘 ---------------- */
+
+  function observeReport() {
+    var findings = $('#findings');
+    if (!findings) return;
+    var timer = null;
+    var observer = new MutationObserver(function () {
+      clearTimeout(timer);
+      timer = setTimeout(refreshReport, 30);
+    });
+    observer.observe(findings, { childList: true });
+  }
+
+  function trackTopbar() {
+    /* 顶栏是吸顶的，导航与锚点要避开它的高度 */
+    var topbar = $('.topbar');
+    if (!topbar) return;
+    function sync() {
+      doc.documentElement.style.setProperty('--nav-top', topbar.offsetHeight + 'px');
+    }
+    sync();
+    window.addEventListener('resize', sync);
+  }
+
+  function init() {
+    trackTopbar();
+    bindDemo();
+    blockCollapse();
+    refreshReport();
+    observeReport();
+  }
+
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init);
+  else init();
 })();
 
   </script>
