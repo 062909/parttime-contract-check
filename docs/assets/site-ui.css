@@ -6,12 +6,23 @@
 /* ================= 首页：一句话说明 + 四张能力卡 ================= */
 
 .hero-note {
-  max-width: 46em !important;
-  font-size: 15.5px !important;
+  /* 撑满内容容器（容器内边距由 .shell 负责，这里不再限制宽度） */
+  max-width: none !important;
+  width: auto;
+  font-size: 15px !important;
+  line-height: 1.9;
   color: #4c5158;
-  margin: 0 0 20px;
+  margin: 0 0 22px;   /* 段后与能力卡拉开层次 */
+  /* 优先让换行更均衡，避免末行只剩一两个字；不支持时回退普通换行 */
+  text-wrap: wrap;
+  text-wrap: pretty;
 }
-.hero-note strong { color: var(--ink); box-shadow: inset 0 -6px 0 rgba(173, 53, 42, .14); }
+.hero-note strong {
+  color: var(--ink);
+  font-weight: 700;
+  line-height: inherit;
+  box-shadow: inset 0 -5px 0 rgba(173, 53, 42, .14);
+}
 
 .cap-grid {
   display: grid;
@@ -300,7 +311,7 @@
 }
 
 @media (max-width: 720px) {
-  .hero-note { font-size: 14.5px !important; margin-bottom: 16px; }
+  .hero-note { font-size: 14.8px !important; line-height: 1.85; margin-bottom: 22px; }
   .cap-card { padding: 11px 11px 10px; }
   .cap-card h3 { font-size: 14.2px; }
   .cap-card p { font-size: 11.8px; }
