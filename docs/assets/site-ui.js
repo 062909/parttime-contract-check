@@ -172,7 +172,7 @@
     return btn;
   }
 
-  function buildAggregate(id, title, sub, items, pick, buttonLabel) {
+  function buildAggregate(id, title, sub, items, pick, buttonLabel, hintText) {
     var sec = doc.createElement('section');
     sec.className = 'agg-sec';
     sec.id = id;
@@ -180,6 +180,15 @@
     var h = doc.createElement('h3');
     h.className = 'section-title';
     h.textContent = title;
+
+    /* 提示只在汇总区标题上出现一次，条目里不再重复 */
+    if (hintText) {
+      var hint = doc.createElement('span');
+      hint.className = 'section-hint no-print';
+      hint.textContent = hintText;
+      h.appendChild(hint);
+    }
+
     var s = doc.createElement('span');
     s.className = 'section-sub';
     s.textContent = sub;
@@ -254,7 +263,8 @@
       '点「复制」直接发给对方，不用自己想措辞',
       findings,
       function (it) { return it.script; },
-      '复制话术'
+      '复制话术',
+      '可直接复制'
     );
 
     foot.parentNode.insertBefore(fixes, foot);

@@ -113,9 +113,16 @@ function inlineBlock(html, name, replacement) {
 
 const escapeScript = (code) => code.replace(/<\/script/gi, '<\\/script');
 
+/**
+ * 静态版文案微调：话术标题只保留「谈判话术」，
+ * 「可直接复制」由 site-ui 在标题右侧统一挂一个徽标，避免同一区块出现两次提示。
+ * 只处理静态版的 app.js 副本，public/ 下 Node 版源码保持不变。
+ */
+const normalizeStaticCopy = (code) => code.replace(/谈判话术（可直接复制）/g, '谈判话术');
+
 function buildSingleFile() {
   const css = [read(path.join(PUBLIC, 'styles.css')), read(path.join(ASSETS, 'site-ui.css'))].join('\n\n');
-  const appJs = read(path.join(PUBLIC, 'app.js'));
+  const appJs = normalizeStaticCopy(read(path.join(PUBLIC, 'app.js')));
   const engineJs = read(path.join(ASSETS, 'engine-bundle.js'));
   const samplesJs = read(path.join(ASSETS, 'samples.js'));
   const localApiJs = read(path.join(ASSETS, 'local-api.js'));
@@ -150,7 +157,7 @@ function main() {
   const samples = buildSamples();
   write(path.join(ASSETS, 'samples.js'), samples);
 
-  write(path.join(ASSETS, 'app.js'), read(path.join(PUBLIC, 'app.js')));
+  write(path.join(ASSETS, 'app.js'), normalizeStaticCopy(read(path.join(PUBLIC, 'app.js'))));
   write(path.join(ASSETS, 'app.css'), read(path.join(PUBLIC, 'styles.css')));
 
   const single = buildSingleFile();

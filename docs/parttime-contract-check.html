@@ -931,6 +931,22 @@ pre.template {
 #sec-fixes > .section-title .section-sub { color: #4a6f5c; }
 #sec-scripts > .section-title .section-sub { color: #8a6410; }
 
+/* 汇总区标题右侧的「可直接复制」徽标（条目里不再重复） */
+.section-title .section-hint {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 8px;
+  border: 1px solid rgba(192, 138, 30, .38);
+  border-radius: 2px;
+  background: rgba(255, 253, 247, .92);
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: .02em;
+  color: #7a5306;
+  vertical-align: 2px;
+  white-space: nowrap;
+}
+
 /* 锚点跳转时为吸顶导航留出空间 */
 #sec-risks,
 #sec-source,
@@ -3251,7 +3267,7 @@ window.OFFERCHECK_SAMPLES = [
             <div class="fix">${esc(f.fix)}</div>
           </div>
           <div class="block">
-            <div class="block-label">谈判话术（可直接复制）</div>
+            <div class="block-label">谈判话术</div>
             <div class="script-box">
               <p>${esc(f.script)}</p>
               <button class="copy-btn no-print" type="button" data-copy="${esc(f.script)}">复制</button>
@@ -4024,7 +4040,7 @@ window.OFFERCHECK_SAMPLES = [
     return btn;
   }
 
-  function buildAggregate(id, title, sub, items, pick, buttonLabel) {
+  function buildAggregate(id, title, sub, items, pick, buttonLabel, hintText) {
     var sec = doc.createElement('section');
     sec.className = 'agg-sec';
     sec.id = id;
@@ -4032,6 +4048,15 @@ window.OFFERCHECK_SAMPLES = [
     var h = doc.createElement('h3');
     h.className = 'section-title';
     h.textContent = title;
+
+    /* 提示只在汇总区标题上出现一次，条目里不再重复 */
+    if (hintText) {
+      var hint = doc.createElement('span');
+      hint.className = 'section-hint no-print';
+      hint.textContent = hintText;
+      h.appendChild(hint);
+    }
+
     var s = doc.createElement('span');
     s.className = 'section-sub';
     s.textContent = sub;
@@ -4106,7 +4131,8 @@ window.OFFERCHECK_SAMPLES = [
       '点「复制」直接发给对方，不用自己想措辞',
       findings,
       function (it) { return it.script; },
-      '复制话术'
+      '复制话术',
+      '可直接复制'
     );
 
     foot.parentNode.insertBefore(fixes, foot);

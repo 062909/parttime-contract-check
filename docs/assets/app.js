@@ -234,7 +234,7 @@
             <div class="fix">${esc(f.fix)}</div>
           </div>
           <div class="block">
-            <div class="block-label">谈判话术（可直接复制）</div>
+            <div class="block-label">谈判话术</div>
             <div class="script-box">
               <p>${esc(f.script)}</p>
               <button class="copy-btn no-print" type="button" data-copy="${esc(f.script)}">复制</button>

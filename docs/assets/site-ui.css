@@ -266,6 +266,22 @@
 #sec-fixes > .section-title .section-sub { color: #4a6f5c; }
 #sec-scripts > .section-title .section-sub { color: #8a6410; }
 
+/* 汇总区标题右侧的「可直接复制」徽标（条目里不再重复） */
+.section-title .section-hint {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 8px;
+  border: 1px solid rgba(192, 138, 30, .38);
+  border-radius: 2px;
+  background: rgba(255, 253, 247, .92);
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: .02em;
+  color: #7a5306;
+  vertical-align: 2px;
+  white-space: nowrap;
+}
+
 /* 锚点跳转时为吸顶导航留出空间 */
 #sec-risks,
 #sec-source,
