@@ -320,7 +320,483 @@
     buildReports();
   }
 
-  /* ---------------- 5. 监听报告重绘 ---------------- */
+  /* ---------------- 5. 仲裁申请书：文档式预览 + .doc / .docx ---------------- */
+
+  var ARB_HEADINGS = ['仲裁请求', '事实与理由'];
+
+  function isItemLine(line) {
+    return /^（\d+）/.test(line) || /^\d+[.、]/.test(line) || /^·/.test(line);
+  }
+
+  /** 把纯文本模板解析成段落结构，预览 / .doc / .docx 共用同一份模型 */
+  function parseArbitration(template) {
+    var raw = String(template || '').replace(/\r\n?/g, '\n');
+    var chunks = raw.split(/\n{2,}/).map(function (c) {
+      return c.split('\n').map(function (l) { return l.replace(/\s+$/, ''); }).filter(function (l, i, arr) {
+        return l.length > 0 || i < arr.length - 1;
+      });
+    }).filter(function (c) { return c.length && c.join('').trim(); });
+
+    var model = { title: '', blocks: [] };
+    if (!chunks.length) return model;
+
+    model.title = chunks[0][0].trim();
+    chunks[0] = chunks[0].slice(1);
+    if (chunks[0] && !chunks[0].length) chunks.shift();
+
+    chunks.forEach(function (lines) {
+      if (!lines.length) return;
+      var head = lines[0].trim();
+
+      if (head === '仲裁请求' || head === '事实与理由') {
+        model.blocks.push({ type: 'h2', text: head });
+        pushParagraphs(model, lines.slice(1));
+        return;
+      }
+      if (/^申请人[:：]/.test(head)) {
+        model.blocks.push({ type: 'h2', text: '申请人信息' });
+        pushParagraphs(model, lines);
+        return;
+      }
+      if (/^被申请人/.test(head)) {
+        model.blocks.push({ type: 'h2', text: '被申请人' });
+        pushParagraphs(model, lines);
+        return;
+      }
+      if (/^[—\-–]{3,}.*[—\-–]{3,}$/.test(head)) {
+        model.blocks.push({ type: 'note-title', text: head });
+        pushParagraphs(model, lines.slice(1), true);
+        return;
+      }
+      if (/^附[:：]/.test(head)) {
+        model.blocks.push({ type: 'h2', text: '附：' });
+        pushParagraphs(model, lines.slice(1));
+        return;
+      }
+      pushParagraphs(model, lines);
+    });
+
+    return model;
+  }
+
+  /** 段内把硬换行的行合并成段，条目行（1. /（1）/·）与字段行单独成段 */
+  var FIELD_LABEL = /^(统一社会信用代码|住所地|地址|法定代表人|负责人|联系电话|身份证号|住址|附[:：]|此致)/;
+
+  function pushParagraphs(model, lines, isNote) {
+    var buf = [];
+    function flush() {
+      if (!buf.length) return;
+      model.blocks.push({ type: isNote ? 'note' : 'p', text: buf.join('') });
+      buf = [];
+    }
+    lines.forEach(function (line) {
+      var t = line.trim();
+      if (!t) { flush(); return; }
+      if (isItemLine(t)) {
+        flush();
+        model.blocks.push({ type: isNote ? 'note-item' : 'item', text: t });
+        return;
+      }
+      if (/^(此致|申请人（签名）|日期：)/.test(t)) {
+        flush();
+        model.blocks.push({ type: isNote ? 'note' : 'p', text: t });
+        return;
+      }
+      /* 上一行已经是句末，或本行是新的表单字段，就不再并入一段 */
+      if (buf.length) {
+        var prev = buf[buf.length - 1];
+        if (/[。！？]$/.test(prev) || FIELD_LABEL.test(t)) flush();
+      }
+      buf.push(t);
+    });
+    flush();
+  }
+
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  /** 预览 DOM */
+  function renderArbPreview(model) {
+    var art = doc.createElement('article');
+    art.className = 'arb-preview';
+    art.id = 'arb-preview';
+
+    var h1 = doc.createElement('h1');
+    h1.className = 'arb-title';
+    h1.textContent = model.title;
+    art.appendChild(h1);
+
+    model.blocks.forEach(function (b) {
+      var el;
+      if (b.type === 'h2') {
+        el = doc.createElement('h2');
+        el.className = 'arb-h';
+      } else if (b.type === 'note-title') {
+        el = doc.createElement('p');
+        el.className = 'arb-note-title';
+      } else if (b.type === 'note') {
+        el = doc.createElement('p');
+        el.className = 'arb-note';
+      } else if (b.type === 'note-item') {
+        el = doc.createElement('p');
+        el.className = 'arb-note arb-note-item';
+      } else if (b.type === 'item') {
+        el = doc.createElement('p');
+        el.className = 'arb-item';
+      } else {
+        el = doc.createElement('p');
+        el.className = 'arb-p';
+      }
+      el.textContent = b.text;
+      art.appendChild(el);
+    });
+
+    return art;
+  }
+
+  /* ---- .doc：Word 兼容 HTML ---- */
+
+  function buildDocHtml(model) {
+    var body = model.blocks.map(function (b) {
+      if (b.type === 'h2') return '<h2>' + esc(b.text) + '</h2>';
+      if (b.type === 'note-title') return '<p class="note-title">' + esc(b.text) + '</p>';
+      if (b.type === 'note') return '<p class="note">' + esc(b.text) + '</p>';
+      if (b.type === 'note-item') return '<p class="note item">' + esc(b.text) + '</p>';
+      if (b.type === 'item') return '<p class="item">' + esc(b.text) + '</p>';
+      return '<p>' + esc(b.text) + '</p>';
+    }).join('\n');
+
+    return '<html xmlns:o="urn:schemas-microsoft-com:office:office" ' +
+      'xmlns:w="urn:schemas-microsoft-com:office:word" ' +
+      'xmlns="http://www.w3.org/TR/REC-html40">\n' +
+      '<head>\n<meta charset="utf-8">\n<title>' + esc(model.title) + '</title>\n' +
+      '<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View>' +
+      '<w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->\n' +
+      '<style>\n' +
+      '@page { size: A4; margin: 2.54cm 3.17cm; }\n' +
+      'body { font-family: SimSun, "宋体", serif; font-size: 12pt; line-height: 1.8; color: #000; }\n' +
+      'h1 { font-family: SimSun, "宋体", serif; font-size: 15pt; font-weight: bold; text-align: center; ' +
+      'margin: 0 0 18pt; letter-spacing: 2pt; }\n' +
+      'h2 { font-size: 12pt; font-weight: bold; margin: 14pt 0 6pt; }\n' +
+      'p { margin: 0 0 7pt; text-align: justify; }\n' +
+      'p.item { margin: 0 0 4pt; }\n' +
+      'p.note-title { font-weight: bold; margin: 14pt 0 4pt; }\n' +
+      'p.note { font-size: 10.5pt; color: #444; margin: 0 0 3pt; }\n' +
+      '</style>\n</head>\n<body>\n' +
+      '<h1>' + esc(model.title) + '</h1>\n' + body + '\n</body>\n</html>\n';
+  }
+
+  /* ---- .docx：最小 OOXML + 自带 ZIP 打包（无任何外部依赖） ---- */
+
+  var CRC_TABLE = (function () {
+    var table = new Uint32Array(256);
+    for (var n = 0; n < 256; n += 1) {
+      var c = n;
+      for (var k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      table[n] = c >>> 0;
+    }
+    return table;
+  })();
+
+  function crc32(bytes) {
+    var c = 0xffffffff;
+    for (var i = 0; i < bytes.length; i += 1) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+
+  function utf8(str) {
+    return new TextEncoder().encode(str);
+  }
+
+  /** 生成一个 store（不压缩）方式的 zip，兼容 Word / 各类解压工具 */
+  function zipStore(files) {
+    var chunks = [];
+    var central = [];
+    var offset = 0;
+    var now = new Date();
+    var time = ((now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2)) & 0xffff;
+    var date = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xffff;
+
+    files.forEach(function (f) {
+      var nameBytes = utf8(f.name);
+      var data = f.data;
+      var crc = crc32(data);
+
+      var local = new Uint8Array(30 + nameBytes.length);
+      var dv = new DataView(local.buffer);
+      dv.setUint32(0, 0x04034b50, true);
+      dv.setUint16(4, 20, true);
+      dv.setUint16(6, 0x0800, true); // UTF-8 文件名
+      dv.setUint16(8, 0, true);      // store
+      dv.setUint16(10, time, true);
+      dv.setUint16(12, date, true);
+      dv.setUint32(14, crc, true);
+      dv.setUint32(18, data.length, true);
+      dv.setUint32(22, data.length, true);
+      dv.setUint16(26, nameBytes.length, true);
+      dv.setUint16(28, 0, true);
+      local.set(nameBytes, 30);
+
+      chunks.push(local, data);
+
+      var cd = new Uint8Array(46 + nameBytes.length);
+      var cv = new DataView(cd.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint16(12, time, true);
+      cv.setUint16(14, date, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, data.length, true);
+      cv.setUint32(24, data.length, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint32(42, offset, true);
+      cd.set(nameBytes, 46);
+      central.push(cd);
+
+      offset += local.length + data.length;
+    });
+
+    var centralSize = central.reduce(function (s, c) { return s + c.length; }, 0);
+    var end = new Uint8Array(22);
+    var ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, files.length, true);
+    ev.setUint16(10, files.length, true);
+    ev.setUint32(12, centralSize, true);
+    ev.setUint32(16, offset, true);
+
+    var all = chunks.concat(central, [end]);
+    var total = all.reduce(function (s, a) { return s + a.length; }, 0);
+    var out = new Uint8Array(total);
+    var pos = 0;
+    all.forEach(function (a) { out.set(a, pos); pos += a.length; });
+    return out;
+  }
+
+  function para(text, opts) {
+    opts = opts || {};
+    var pPr = '<w:pPr>' +
+      '<w:spacing w:before="' + (opts.before || 0) + '" w:after="' + (opts.after || 0) + '"' +
+      ' w:line="' + (opts.line || 432) + '" w:lineRule="auto"/>' +
+      (opts.center ? '<w:jc w:val="center"/>' : '') +
+      '<w:rPr>' + runProps(opts) + '</w:rPr>' +
+      '</w:pPr>';
+    return '<w:p>' + pPr + '<w:r><w:rPr>' + runProps(opts) + '</w:rPr>' +
+      '<w:t xml:space="preserve">' + esc(text) + '</w:t></w:r></w:p>';
+  }
+
+  function runProps(opts) {
+    return '<w:rFonts w:ascii="SimSun" w:eastAsia="SimSun" w:hAnsi="SimSun"/>' +
+      (opts.bold ? '<w:b/>' : '') +
+      '<w:sz w:val="' + (opts.size || 24) + '"/>' +
+      '<w:szCs w:val="' + (opts.size || 24) + '"/>' +
+      (opts.color ? '<w:color w:val="' + opts.color + '"/>' : '');
+  }
+
+  function buildDocxParts(model) {
+    var body = model.blocks.map(function (b) {
+      if (b.type === 'h2') return para(b.text, { bold: true, size: 24, before: 280, after: 120 });
+      if (b.type === 'note-title') return para(b.text, { bold: true, size: 21, before: 280, after: 80, color: '444444' });
+      if (b.type === 'note') return para(b.text, { size: 21, after: 60, color: '444444', line: 384 });
+      if (b.type === 'note-item') return para(b.text, { size: 21, after: 60, color: '444444', line: 384 });
+      if (b.type === 'item') return para(b.text, { size: 24, after: 80 });
+      return para(b.text, { size: 24, after: 140 });
+    }).join('');
+
+    var documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+      '<w:body>' +
+      para(model.title, { bold: true, size: 30, center: true, after: 360, line: 432 }) +
+      body +
+      '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>' +
+      '<w:pgMar w:top="1440" w:right="1800" w:bottom="1440" w:left="1800" ' +
+      'w:header="851" w:footer="992" w:gutter="0"/></w:sectPr>' +
+      '</w:body></w:document>';
+
+    var stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+      '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+      '<w:docDefaults><w:rPrDefault><w:rPr>' +
+      '<w:rFonts w:ascii="SimSun" w:eastAsia="SimSun" w:hAnsi="SimSun"/>' +
+      '<w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr></w:rPrDefault>' +
+      '<w:pPrDefault><w:pPr><w:spacing w:line="432" w:lineRule="auto"/></w:pPr></w:pPrDefault>' +
+      '</w:docDefaults></w:styles>';
+
+    var contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+      '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
+      '</Types>';
+
+    var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+      '</Relationships>';
+
+    var docRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+      '</Relationships>';
+
+    return [
+      { name: '[Content_Types].xml', data: utf8(contentTypes) },
+      { name: '_rels/.rels', data: utf8(rels) },
+      { name: 'word/document.xml', data: utf8(documentXml) },
+      { name: 'word/styles.xml', data: utf8(stylesXml) },
+      { name: 'word/_rels/document.xml.rels', data: utf8(docRels) },
+    ];
+  }
+
+  function buildDocx(model) {
+    return zipStore(buildDocxParts(model));
+  }
+
+  function saveBlob(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = doc.createElement('a');
+    a.href = url;
+    a.download = filename;
+    doc.body.appendChild(a);
+    a.click();
+    doc.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+
+  function currentArbModel() {
+    var pre = $('#template-text');
+    var text = (window.__arbTemplate || (pre && pre.dataset.raw) || '');
+    if (!text) {
+      var d = $('#dispute-body');
+      text = d ? (d.dataset.template || '') : '';
+    }
+    return parseArbitration(text);
+  }
+
+  /** 模型 → 纯文本：与预览逐段一致，供「复制全文」使用 */
+  function modelToText(model) {
+    var out = [model.title, ''];
+    model.blocks.forEach(function (b) {
+      if (b.type === 'h2') {
+        out.push(b.text);
+        out.push('');
+      } else if (b.type === 'note-title') {
+        out.push(b.text);
+        out.push('');
+      } else {
+        out.push(b.text);
+      }
+    });
+    return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+  }
+
+  function copyPlain(text, btn) {
+    function done() {
+      if (!btn) return;
+      var old = btn.textContent;
+      btn.textContent = '已复制';
+      btn.classList.add('is-done');
+      setTimeout(function () { btn.textContent = old; btn.classList.remove('is-done'); }, 1600);
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(done, function () { fallback(); });
+      return;
+    }
+    fallback();
+
+    function fallback() {
+      var ta = doc.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      doc.body.appendChild(ta);
+      ta.select();
+      try { doc.execCommand('copy'); } catch (e) { /* 忽略 */ }
+      doc.body.removeChild(ta);
+      done();
+    }
+  }
+
+  function bindArbTools() {
+    var tools = $('.template-tools');
+    if (!tools || tools.dataset.arbBound === '1') return;
+    tools.dataset.arbBound = '1';
+    tools.innerHTML = '';
+
+    var copyBtn = doc.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'btn btn-mini';
+    copyBtn.id = 'btn-copy-arb';
+    copyBtn.textContent = '复制全文';
+    tools.appendChild(copyBtn);
+
+    var docBtn = doc.createElement('button');
+    docBtn.type = 'button';
+    docBtn.className = 'btn btn-mini';
+    docBtn.id = 'btn-download-doc';
+    docBtn.textContent = '下载 .doc';
+    tools.appendChild(docBtn);
+
+    var docxBtn = doc.createElement('button');
+    docxBtn.type = 'button';
+    docxBtn.className = 'btn btn-mini btn-primary';
+    docxBtn.id = 'btn-download-docx';
+    docxBtn.textContent = '下载 .docx';
+    tools.appendChild(docxBtn);
+
+    docBtn.addEventListener('click', function () {
+      var model = currentArbModel();
+      saveBlob(new Blob(['\ufeff' + buildDocHtml(model)], { type: 'application/msword;charset=utf-8' }),
+        '劳动人事争议仲裁申请书.doc');
+    });
+
+    copyBtn.addEventListener('click', function () {
+      copyPlain(modelToText(currentArbModel()), copyBtn);
+    });
+
+    docxBtn.addEventListener('click', function () {
+      var model = currentArbModel();
+      saveBlob(new Blob([buildDocx(model)], {
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      }), '劳动人事争议仲裁申请书.docx');
+    });
+  }
+
+  function enhanceDispute() {
+    var pre = $('#template-text');
+    if (!pre || pre.dataset.arbDone === '1') {
+      bindArbTools();
+      return;
+    }
+
+    /* app.js 把纯文本模板写进 <pre>，这里换成文档式预览 */
+    window.__arbTemplate = pre.textContent || '';
+    var model = parseArbitration(window.__arbTemplate);
+    var art = renderArbPreview(model);
+    pre.parentNode.replaceChild(art, pre);
+    bindArbTools();
+  }
+
+  function observeDispute() {
+    var body = $('#dispute-body');
+    if (!body) return;
+    var timer = null;
+    new MutationObserver(function () {
+      clearTimeout(timer);
+      timer = setTimeout(enhanceDispute, 30);
+    }).observe(body, { childList: true, subtree: true });
+  }
+
+  /* ---------------- 6. 监听报告重绘 ---------------- */
 
   function observeReport() {
     var findings = $('#findings');
@@ -350,8 +826,19 @@
     blockCollapse();
     refreshReport();
     observeReport();
+    observeDispute();
   }
 
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init);
   else init();
+
+  /* 供自测使用：解析 / .doc / .docx 生成器 */
+  window.OfferCheckStatic = window.OfferCheckStatic || {};
+  window.OfferCheckStatic.arbitration = {
+    parse: parseArbitration,
+    toText: modelToText,
+    buildDocHtml: buildDocHtml,
+    buildDocx: buildDocx,
+    buildDocxParts: buildDocxParts,
+  };
 })();

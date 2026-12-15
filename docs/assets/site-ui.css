@@ -303,6 +303,48 @@
 }
 #sec-fixes .agg-text::before { content: "→ "; color: var(--good); font-weight: 700; }
 
+/* ================= 仲裁申请书：文档式预览 ================= */
+
+.arb-preview {
+  width: min(100%, 794px);
+  margin: 6px auto 0;
+  padding: 48px 56px 56px;
+  background: #fff;
+  border: 1px solid var(--line);
+  box-shadow: 0 14px 32px -24px rgba(35, 37, 42, .65);
+  font-family: SimSun, "宋体", "Songti SC", "Noto Serif SC", serif;
+  font-size: 16px;
+  line-height: 1.8;
+  color: #000;
+  overflow-wrap: anywhere;
+}
+.arb-preview .arb-title {
+  font-size: 20px;
+  font-weight: 700;
+  text-align: center;
+  letter-spacing: .06em;
+  margin: 0 0 28px;
+}
+.arb-preview .arb-h {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 26px 0 12px;
+}
+.arb-preview .arb-p { margin: 0 0 14px; }
+.arb-preview .arb-item { margin: 0 0 8px; }
+.arb-preview .arb-note-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #555;
+  margin: 26px 0 8px;
+}
+.arb-preview .arb-note {
+  font-size: 13px;
+  line-height: 1.75;
+  color: #555;
+  margin: 0 0 6px;
+}
+
 /* ================= 移动端 ================= */
 
 @media (max-width: 860px) {
@@ -326,6 +368,16 @@
   .rep-nav { gap: 5px; padding: 7px; }
   .rep-nav-item { padding: 6px 10px; font-size: 12.4px; }
 
+  /* 390px：A4 预览缩边距，正文不挤压 */
+  .arb-preview {
+    padding: 22px 16px 26px;
+    font-size: 15px;
+    line-height: 1.75;
+  }
+  .arb-preview .arb-title { font-size: 18px; margin-bottom: 18px; letter-spacing: .02em; }
+  .arb-preview .arb-h { margin: 18px 0 8px; }
+  .arb-preview .arb-p { margin-bottom: 12px; }
+
   .finding .block-fix,
   .finding .block-script { padding: 9px 10px; }
 
@@ -346,6 +398,15 @@
   .quick-demo,
   .cap-grid,
   .steps { display: none !important; }
+
+  /* 仲裁申请书预览按纸张排版，去掉屏幕用的边框与阴影 */
+  .arb-preview {
+    width: auto;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    font-size: 11pt;
+  }
 
   .finding .block-fix,
   .finding .block-script { background: #fff !important; }
