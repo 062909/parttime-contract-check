@@ -150,26 +150,74 @@
 .finding .chevron { display: none; }
 .finding-head:hover { background: none; }
 
-/* 修改建议 / 话术 用高亮区块直接露出 */
-.finding .block-fix {
-  background: var(--good-bg);
-  border-left: 3px solid var(--good);
-  padding: 10px 12px;
-  margin-top: 14px;
-}
-.finding .block-script {
-  background: #f7f4ea;
-  border-left: 3px solid var(--ink);
-  padding: 10px 12px;
-  margin-bottom: 4px;
-}
-.finding .block-fix .block-label,
-.finding .block-script .block-label {
-  color: var(--ink);
+/* --- 区块标题：五个小标题统一升级为明显的分区标题 --- */
+
+.finding .block { margin-top: 18px; }
+
+.finding .block-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding-left: 10px;
+  border-left: 3px solid #a8adb4;
+  font-family: var(--sans);
+  font-size: 15px;
   font-weight: 700;
-  letter-spacing: .1em;
+  line-height: 1.35;
+  letter-spacing: .04em;
+  text-transform: none;
+  color: var(--ink);
 }
+
+/* 原文片段 / 问题解释：中性色，只做分别 */
+.finding .block-snippet .block-label,
+.finding .block-explain .block-label { border-left-color: #a8adb4; color: #3a3d43; }
+
+/* 法律依据：蓝灰 */
+.finding .block-basis .block-label { border-left-color: #5c7794; color: #3b4d61; }
+
+/* 修改建议：绿色 */
+.finding .block-fix .block-label { border-left-color: var(--good); color: #245c42; }
+
+/* 谈判话术：琥珀色 */
+.finding .block-script .block-label { border-left-color: #c08a1e; color: #7a5306; }
+
+/* 建议与话术的容器只保留极浅底色，颜色靠标题色条点缀 */
+.finding .block-fix,
+.finding .block-script {
+  padding: 11px 12px 12px;
+  border-left: 0;
+  border-radius: 2px;
+}
+.finding .block-fix { background: var(--good-bg); }
+.finding .block-script { background: #fbf6e8; }
 .finding .block-script .script-box { margin-top: 6px; }
+.finding .block-script .script-box p { padding-right: 0; }
+
+/* 话术块底色较深，复制按钮反白以保证对比 */
+.finding .block-script .copy-btn-strong {
+  background: #fffdf7;
+  color: var(--ink);
+  border: 1px solid #c08a1e;
+  font-weight: 700;
+}
+.finding .block-script .copy-btn-strong:hover { background: #fff; transform: translateY(-1px); }
+.finding .block-script .copy-btn-strong.is-done { background: var(--good); border-color: var(--good); color: #fff; }
+
+/* 「可直接复制」提示 */
+.block-hint {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid rgba(122, 83, 6, .28);
+  border-radius: 2px;
+  background: rgba(255, 253, 247, .8);
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: .02em;
+  color: #7a5306;
+  white-space: nowrap;
+}
 
 /* 显眼的复制按钮 */
 .copy-btn-strong {
@@ -194,6 +242,18 @@
 /* ================= 汇总区：修改建议 / 谈判话术 ================= */
 
 .agg-sec { margin-top: 30px; }
+
+/* 汇总区标题沿用条内区块标题的样式 */
+.agg-sec > .section-title {
+  padding-left: 10px;
+  border-left: 3px solid #a8adb4;
+  font-weight: 700;
+  color: var(--ink);
+}
+#sec-fixes > .section-title { border-left-color: var(--good); }
+#sec-scripts > .section-title { border-left-color: #c08a1e; }
+#sec-fixes > .section-title .section-sub { color: #4a6f5c; }
+#sec-scripts > .section-title .section-sub { color: #8a6410; }
 
 /* 锚点跳转时为吸顶导航留出空间 */
 #sec-risks,
@@ -257,6 +317,13 @@
 
   .finding .block-fix,
   .finding .block-script { padding: 9px 10px; }
+
+  /* 小标题只加窄色条，正文宽度不受影响 */
+  .finding .block { margin-top: 16px; }
+  .finding .block-label { font-size: 15px; padding-left: 8px; gap: 6px; }
+  .block-hint { font-size: 11px; padding: 2px 6px; }
+  .agg-sec > .section-title { padding-left: 8px; }
+
   .agg-item { padding: 11px 12px; }
   .agg-text { font-size: 13px; }
 }
@@ -270,7 +337,9 @@
   .steps { display: none !important; }
 
   .finding .block-fix,
-  .finding .block-script { background: #fff !important; border-left: 1px solid #bbb; }
+  .finding .block-script { background: #fff !important; }
+  .finding .block-label { font-size: 10.5pt; margin-bottom: 6px; }
+  .block-hint { display: none !important; }
   .copy-btn-strong { display: none !important; }
   .agg-item { break-inside: avoid; }
   .agg-text { font-size: 9.8pt; }

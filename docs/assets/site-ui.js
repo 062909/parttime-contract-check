@@ -113,17 +113,34 @@
 
   /* ---------------- 3. 给区块打标记，突出建议与话术 ---------------- */
 
+  var BLOCK_KIND = [
+    { match: '原文片段', cls: 'block-snippet' },
+    { match: '问题解释', cls: 'block-explain' },
+    { match: '法律依据', cls: 'block-basis' },
+    { match: '修改建议', cls: 'block-fix' },
+    { match: '谈判话术', cls: 'block-script' },
+  ];
+
   function decorateFindings() {
     $$('.finding').forEach(function (finding) {
       finding.classList.add('is-open');
       $$('.block', finding).forEach(function (block) {
         var label = $('.block-label', block);
         var text = label ? label.textContent.trim() : '';
-        if (text.indexOf('修改建议') >= 0) block.classList.add('block-fix');
-        if (text.indexOf('谈判话术') >= 0) {
-          block.classList.add('block-script');
+
+        BLOCK_KIND.forEach(function (kind) {
+          if (text.indexOf(kind.match) >= 0) block.classList.add(kind.cls);
+        });
+
+        if (block.classList.contains('block-script')) {
           var copy = $('.copy-btn', block);
           if (copy) copy.classList.add('copy-btn-strong');
+          if (label && !$('.block-hint', label)) {
+            var hint = doc.createElement('span');
+            hint.className = 'block-hint no-print';
+            hint.textContent = '可直接复制';
+            label.appendChild(hint);
+          }
         }
       });
     });
