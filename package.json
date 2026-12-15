@@ -8,6 +8,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "test": "node test/run-tests.js",
+    "build:static": "node scripts/build-static.js",
     "setup:ocr": "node scripts/setup-ocr.js",
     "postinstall": "node scripts/setup-ocr.js"
   },

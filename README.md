@@ -8,6 +8,16 @@
 - 图片识别使用本地 Tesseract（chi_sim + eng），安装后可完全离线运行。
 - 合同文本与图片只在内存中处理，**不写数据库、不落盘、不生成临时文件、不打印请求内容**。
 
+## 三种使用方式
+
+| 方式 | 入口 | 需要后端 | 图片识别 | 适用场景 |
+| --- | --- | --- | --- | --- |
+| Node 本地版 | `npm start` → `http://localhost:3000` | 需要 | 本地离线 OCR | 本机长期使用、批量处理 |
+| 静态版（Pages） | `docs/index.html` | **不需要** | 浏览器端 OCR（首次需联网取语言包） | 直接部署到 GitHub Pages 分享 |
+| 单文件版 | `dist/parttime-contract-check.html` | **不需要** | 浏览器端 OCR（需联网，失败会明确提示） | 双击打开、发给别人、离线看报告 |
+
+两种静态形态的规则库、匹配引擎、报告与纠纷材料算法与 Node 版**完全同源**（构建时从 `src/` 打包，不复制逻辑），只是把 `/api/*` 换成了浏览器内实现。
+
 ## 安装与启动
 
 ```bash
@@ -83,6 +93,76 @@ npm test             # node test/run-tests.js
 押金 / 培训费 / 服装费 / 体检费 / 扣身份证 / 试用期无薪 / 试用期超长 / 薪资模糊或低于标准 / 不签书面协议 / 放弃社保 / 工伤自负 / 迟到罚款 / 离职扣工资 / 竞业限制滥用 / 肖像权永久授权 / 作品版权永久归属 / 自动续约 / 口头承诺 / 中介费抽成不透明 / 强制加班无加班费 / 押金退还苛刻 / 违约金过高 / 单方调岗调薪 / 离职通知期超长 / 扣押工资作保证金。
 
 法律依据只引公开法规：劳动法、劳动合同法及实施条例、工资支付暂行规定、社会保险法、工伤保险条例、民法典、著作权法、劳动争议调解仲裁法等；条文号拿不准的地方在报告中标注「条文号需人工确认」。
+
+## 静态版部署（GitHub Pages）
+
+`docs/` 是一个可以直接托管的纯静态站点：没有任何后端调用，规则匹配、报告生成、纠纷材料全部在浏览器内完成。
+
+### 目录结构
+
+```
+docs/
+├── index.html                    # 静态版首页（相对路径，可部署在仓库子路径下）
+├── .nojekyll                     # 关闭 Jekyll 处理，保证 _ 开头文件与静态资源原样发布
+├── parttime-contract-check.html  # 单文件版的下载入口（与 dist/ 完全一致）
+├── assets/
+│   ├── app.css                   # 由 public/styles.css 复制
+│   ├── app.js                    # 由 public/app.js 复制（前端交互，两端共用）
+│   ├── engine-bundle.js          # 由 src/{rules,engine,dispute}.js 打包，暴露 window.OfferCheck
+│   ├── samples.js                # 内置示例合同（来自 test/fixtures）
+│   └── local-api.js              # 浏览器内实现 /api/*（接管 window.fetch）
+└── vendor/tesseract/             # 自托管 tesseract.min.js + worker.min.js（约 176KB，含 LICENSE）
+```
+
+### 本地预览
+
+```bash
+cd docs
+python3 -m http.server 8080
+# 打开 http://localhost:8080/
+```
+
+想验证子路径部署（如 `https://<user>.github.io/parttime-contract-check/`），可把 `docs/` 挂到任意带前缀的静态服务器下访问；页面内全部使用相对路径，不依赖域名根目录。
+
+### 开启 Pages
+
+1. 仓库 → **Settings** → **Pages**
+2. **Build and deployment** → Source 选 **Deploy from a branch**
+3. Branch 选 **main**，目录选 **/docs**，点 **Save**
+4. 等 1 分钟左右，访问 `https://<用户名>.github.io/parttime-contract-check/`
+
+### 资源自托管与 CDN 说明
+
+| 资源 | 体积 | 来源 |
+| --- | --- | --- |
+| `tesseract.min.js` + `worker.min.js` | 约 176 KB | **自托管**在 `docs/vendor/tesseract/` |
+| `tesseract-core-simd.wasm.js`（识别内核） | 约 4.7 MB | CDN：`cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0` |
+| `chi_sim.traineddata.gz` + `eng.traineddata.gz`（中文 / 英文语言包） | 约 20.2 MB + 10.9 MB | CDN：`cdn.jsdelivr.net/gh/naptha/tessdata@gh-pages/4.0.0` |
+
+语言包与 wasm 内核合计约 36 MB，放进仓库会让克隆和 Pages 发布都很笨重，因此按需求改为 CDN（语言包用的是与 Node 版 `data/tessdata` 同源同版本的 4.0.0 数据）：
+
+- **只在第一次上传图片时才加载**（点「开始体检」或用纯文字功能时完全不联网）；
+- 载入后由浏览器缓存，同一会话内不再重复下载；
+- 纯文字流程（粘贴 → 体检 → 报告 → 纠纷 → 打印）**全程离线可用**，不依赖任何外部资源；
+- 如果网络不可达，页面会明确提示「图片识别引擎加载失败 / 语言包需要联网从 CDN 下载」，文字录入不受影响。
+
+## 单文件版
+
+`dist/parttime-contract-check.html` 把 CSS、JS、25 条规则与示例数据全部内联，**双击即可打开**，不需要服务器、不需要联网（图片识别除外）。约 0.15 MB，远低于 20 MB 上限。
+
+- 文字输入 → 体检 → 三级风险 → 话术复制 → 纠纷材料 → 打印 / 存 PDF，全部可用；
+- 图片识别使用 CDN 上的 tesseract.js，加载失败会在上传区给出明确原因（而不是静默失败）；
+- `docs/parttime-contract-check.html` 是同一份文件的副本，供 Pages 上直接下载。
+
+### 重新生成静态产物
+
+规则或前端改动后执行：
+
+```bash
+npm run build:static
+```
+
+会重新生成 `docs/assets/*`、`docs/parttime-contract-check.html` 与 `dist/parttime-contract-check.html`（`docs/index.html`、`docs/assets/local-api.js`、`docs/vendor/` 是手写/自托管资源，不会被覆盖）。
 
 ## 已知边界
 

@@ -1,0 +1,3390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>兼职合同体检 · 大学生兼职/实习合同风险审查</title>
+  <meta name="description" content="粘贴兼职或实习合同、招聘信息，自动生成合同体检报告：标出红线与高风险条款，给出法律依据、修改建议和谈判话术。纯静态页面，规则引擎在浏览器内运行。" />
+<style>
+/* ===== 兼职合同体检 · 体检单风格 ===== */
+:root {
+  --paper: #fffdf7;
+  --bg: #eeece4;
+  --ink: #23252a;
+  --muted: #6d727a;
+  --faint: #93989f;
+  --line: #ddd6c6;
+  --line-soft: #ebe5d8;
+  --red: #ad352a;
+  --red-bg: #fbeeeb;
+  --high: #a86600;
+  --high-bg: #fdf5e6;
+  --notice: #2a628f;
+  --notice-bg: #edf3f9;
+  --good: #2c6e4f;
+  --good-bg: #ecf5f0;
+  --serif: "Noto Serif SC", "Songti SC", "SimSun", "Source Han Serif SC", serif;
+  --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --mono: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background-image:
+    radial-gradient(circle at 15% 5%, rgba(255, 255, 255, .55), transparent 45%),
+    linear-gradient(180deg, #f1efe8 0%, #e9e6dc 100%);
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+
+h1, h2, h3, h4 { font-family: var(--serif); font-weight: 700; margin: 0; letter-spacing: .01em; }
+p { margin: 0; }
+button { font-family: inherit; cursor: pointer; }
+
+/* ---------- 顶栏 ---------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px clamp(16px, 4vw, 44px);
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 253, 247, .88);
+  backdrop-filter: blur(6px);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  flex-wrap: wrap;
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark {
+  width: 38px; height: 38px; flex: none;
+  display: grid; place-items: center;
+  background: var(--ink); color: #fffdf7;
+  font-family: var(--serif); font-size: 20px;
+  border-radius: 3px;
+  box-shadow: 3px 3px 0 rgba(35, 37, 42, .16);
+}
+.brand-text h1 { font-size: 19px; letter-spacing: .04em; }
+.brand-text p { font-size: 12px; color: var(--muted); letter-spacing: .02em; }
+
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.tab {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  padding: 7px 14px;
+  border-radius: 2px;
+  font-size: 13.5px;
+  transition: all .16s ease;
+}
+.tab:hover:not(:disabled) { border-color: var(--ink); color: var(--ink); }
+.tab.is-active { background: var(--ink); border-color: var(--ink); color: #fffdf7; }
+.tab:disabled { opacity: .4; cursor: not-allowed; }
+
+/* ---------- 布局 ---------- */
+.shell { max-width: 1040px; margin: 0 auto; padding: 26px clamp(14px, 4vw, 28px) 60px; }
+.view { display: none; }
+.view.is-active { display: block; animation: fade .22s ease; }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* ---------- 录入区 ---------- */
+.intro { margin-bottom: 18px; }
+.intro h2 { font-size: 25px; margin-bottom: 8px; }
+.intro p { color: #4c5158; max-width: 62em; font-size: 14.5px; }
+.intro strong { color: var(--ink); box-shadow: inset 0 -6px 0 rgba(173, 53, 42, .14); }
+
+.editor-card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  box-shadow: 0 1px 0 #fff inset, 0 10px 26px -20px rgba(35, 37, 42, .5);
+  padding: 18px;
+}
+.editor-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  margin-bottom: 8px;
+}
+.editor-head label { font-family: var(--serif); font-size: 15.5px; font-weight: 700; }
+.counter { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+
+textarea {
+  width: 100%;
+  min-height: 320px;
+  resize: vertical;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: #fffefa;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.85;
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+textarea:focus { border-color: #b9b09b; box-shadow: 0 0 0 3px rgba(35, 37, 42, .05); }
+textarea::placeholder { color: #b7b2a6; }
+
+/* ---------- 图片上传 / OCR ---------- */
+.upload-panel { margin-bottom: 16px; }
+.drop-zone {
+  display: flex; align-items: center; gap: 14px;
+  padding: 16px 18px;
+  border: 1.5px dashed #cfc7b5;
+  border-radius: 3px;
+  background: #fbf8ef;
+  cursor: pointer;
+  transition: border-color .15s, background .15s, box-shadow .15s;
+}
+.drop-zone:hover, .drop-zone:focus-visible {
+  border-color: #9d9481; background: #fffdf6; outline: none;
+}
+.drop-zone.is-over {
+  border-color: var(--ink); background: #fffdf6;
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.dz-icon {
+  width: 34px; height: 34px; flex: none;
+  display: grid; place-items: center;
+  border: 1px solid var(--line); border-radius: 50%;
+  font-size: 17px; color: var(--muted); background: #fff;
+}
+.dz-title { font-family: var(--serif); font-size: 14.5px; font-weight: 700; }
+.dz-link { color: var(--red); text-decoration: underline; text-underline-offset: 3px; }
+.dz-hint { font-size: 12.2px; color: var(--faint); margin-top: 3px; }
+
+.ocr-banner {
+  margin-top: 10px; padding: 9px 12px;
+  border: 1px solid #e0c79a; border-left: 3px solid var(--high);
+  background: var(--high-bg); color: #7c4e02;
+  font-size: 12.8px; border-radius: 2px; line-height: 1.62;
+}
+.ocr-banner.is-error {
+  border-color: #e0b3ab; border-left-color: var(--red);
+  background: var(--red-bg); color: #8c2b21;
+}
+
+.ocr-progress {
+  margin-top: 10px; display: flex; align-items: center; gap: 8px;
+  font-size: 12.5px; color: var(--muted);
+}
+.spinner {
+  width: 12px; height: 12px; flex: none;
+  border: 2px solid var(--line); border-top-color: var(--ink);
+  border-radius: 50%; animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.thumbs { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 10px; }
+.thumb {
+  width: 106px; border: 1px solid var(--line); border-radius: 3px;
+  background: #fff; overflow: hidden; position: relative;
+}
+.thumb img { width: 100%; height: 76px; object-fit: cover; display: block; background: #f4f1e8; }
+.thumb-meta {
+  padding: 5px 6px; font-size: 10.5px; color: var(--muted);
+  display: flex; justify-content: space-between; gap: 4px; align-items: center;
+}
+.thumb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 62px; }
+.thumb-state { font-weight: 700; white-space: nowrap; }
+.thumb[data-status="done"] { border-color: #9fc6b1; }
+.thumb[data-status="done"] .thumb-state { color: var(--good); }
+.thumb[data-status="error"] { border-color: #e0b3ab; }
+.thumb[data-status="error"] .thumb-state { color: var(--red); }
+.thumb[data-status="running"] .thumb-state { color: var(--notice); }
+.thumb-remove {
+  position: absolute; top: 3px; right: 3px;
+  width: 18px; height: 18px; border-radius: 50%; border: none;
+  background: rgba(35, 37, 42, .6); color: #fff;
+  font-size: 11px; line-height: 1; display: grid; place-items: center;
+}
+.thumb-remove:hover { background: var(--red); }
+.thumb-retry {
+  width: 100%; border: 0; border-top: 1px solid var(--line);
+  padding: 4px; font-size: 10.5px; background: #fdf7f5; color: #8c2b21;
+}
+.thumb-retry:hover { background: #f9ece9; }
+
+.samples { margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }.samples-label { font-size: 12.5px; color: var(--muted); }
+.samples-list { display: flex; gap: 8px; flex-wrap: wrap; }
+.sample-btn {
+  border: 1px dashed var(--line);
+  background: #fdfbf4;
+  color: #4c5158;
+  padding: 6px 11px;
+  border-radius: 2px;
+  font-size: 12.5px;
+  transition: all .15s;
+}
+.sample-btn:hover { border-style: solid; border-color: var(--ink); color: var(--ink); background: #fff; }
+
+.editor-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; align-items: center; }
+
+.btn {
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: #fffdf7;
+  padding: 10px 20px;
+  font-size: 14px;
+  border-radius: 2px;
+  transition: transform .12s, box-shadow .12s, background .12s;
+  letter-spacing: .02em;
+}
+.btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px -6px rgba(35, 37, 42, .6); }
+.btn:active { transform: none; }
+.btn:disabled { opacity: .55; cursor: wait; transform: none; box-shadow: none; }
+.btn-ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+.btn-ghost:hover { border-color: var(--ink); background: #fff; }
+.btn-primary { background: var(--red); border-color: var(--red); }
+.btn-mini { padding: 5px 11px; font-size: 12.5px; }
+
+.error-box {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border: 1px solid #e0b3ab;
+  border-left: 4px solid var(--red);
+  background: var(--red-bg);
+  color: #8c2b21;
+  font-size: 13.5px;
+  border-radius: 2px;
+}
+
+.hint-grid {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+}
+.hint {
+  background: rgba(255, 253, 247, .7);
+  border: 1px solid var(--line-soft);
+  border-top: 2px solid #c9c1ae;
+  padding: 14px 16px;
+  border-radius: 2px;
+}
+.hint h3 { font-size: 14px; margin-bottom: 6px; color: #3a3d43; }
+.hint p { font-size: 12.8px; color: var(--muted); line-height: 1.72; }
+
+/* ---------- 报告 ---------- */
+.report-toolbar {
+  display: flex; gap: 8px; align-items: center;
+  margin-bottom: 16px; flex-wrap: wrap;
+}
+.report-toolbar .btn { padding: 8px 14px; font-size: 13px; }
+.spacer { flex: 1; }
+
+.sheet {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  padding: clamp(20px, 4vw, 40px);
+  box-shadow: 0 1px 0 #fff inset, 0 18px 40px -32px rgba(35, 37, 42, .8);
+  position: relative;
+}
+.sheet::before {
+  content: "";
+  position: absolute; inset: 10px;
+  border: 1px solid rgba(221, 214, 198, .55);
+  pointer-events: none;
+}
+
+.sheet-head {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  gap: 24px; padding-bottom: 18px;
+  border-bottom: 2px solid var(--ink);
+  flex-wrap: wrap;
+}
+.kicker {
+  font-size: 10.5px; letter-spacing: .22em; color: var(--faint);
+  text-transform: uppercase; margin-bottom: 6px;
+}
+.sheet-title h2 { font-size: clamp(21px, 3vw, 27px); }
+.meta-line { font-size: 12.5px; color: var(--muted); margin-top: 8px; font-variant-numeric: tabular-nums; }
+
+.score-block { display: flex; align-items: center; gap: 14px; }
+.score-ring {
+  width: 92px; height: 92px; border-radius: 50%;
+  display: grid; place-items: center;
+  border: 2px solid var(--ink);
+  box-shadow: inset 0 0 0 4px var(--paper), inset 0 0 0 5px var(--line);
+  position: relative;
+  background: radial-gradient(circle at 50% 40%, #fff, #f7f2e6);
+}
+.score-num { font-family: var(--serif); font-size: 32px; font-weight: 700; line-height: 1; }
+.score-unit { position: absolute; bottom: 16px; font-size: 10px; color: var(--muted); letter-spacing: .1em; }
+
+.grade-stamp {
+  font-family: var(--serif);
+  font-size: 13px;
+  letter-spacing: .12em;
+  padding: 7px 12px;
+  border: 2px double currentColor;
+  border-radius: 3px;
+  transform: rotate(-6deg);
+  color: var(--red);
+  max-width: 132px;
+  text-align: center;
+  line-height: 1.5;
+}
+.grade-stamp[data-grade="good"] { color: var(--good); }
+.grade-stamp[data-grade="watch"] { color: var(--high); }
+.grade-stamp[data-grade="risky"] { color: #a34d18; }
+.grade-stamp[data-grade="critical"] { color: var(--red); }
+
+.stat-row { display: flex; gap: 26px; flex-wrap: wrap; padding: 18px 0 4px; }
+.stat { display: flex; align-items: baseline; gap: 8px; }
+.stat .num { font-family: var(--serif); font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat .label { font-size: 12.5px; color: var(--muted); }
+.stat.red .num { color: var(--red); }
+.stat.high .num { color: var(--high); }
+.stat.notice .num { color: var(--notice); }
+.stat.total .num { color: var(--ink); }
+
+.verdict {
+  margin: 16px 0 4px;
+  padding: 13px 16px;
+  background: #f8f4e9;
+  border-left: 4px solid var(--ink);
+  font-size: 14px;
+  border-radius: 0 2px 2px 0;
+}
+.verdict strong { font-family: var(--serif); }
+
+.notes { margin-top: 14px; }
+.notes p {
+  font-size: 12px; color: var(--muted); line-height: 1.7;
+  padding-left: 14px; position: relative; margin-top: 4px;
+}
+.notes p::before {
+  content: "※"; position: absolute; left: 0; color: #bdb6a5; font-size: 11px;
+}
+
+.section-title {
+  margin: 30px 0 14px;
+  font-size: 16.5px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+}
+.section-sub {
+  font-family: var(--sans); font-size: 11.5px; color: var(--faint); font-weight: 400;
+  margin-left: auto; display: inline-flex; align-items: center; gap: 10px;
+}
+
+/* 明细条目 */
+.findings { display: flex; flex-direction: column; gap: 12px; }
+.finding {
+  border: 1px solid var(--line);
+  border-left: 4px solid #bbb;
+  border-radius: 2px;
+  background: #fffefa;
+  overflow: hidden;
+}
+.finding[data-level="red"] { border-left-color: var(--red); background: linear-gradient(180deg, var(--red-bg), #fffefa 60px); }
+.finding[data-level="high"] { border-left-color: var(--high); background: linear-gradient(180deg, var(--high-bg), #fffefa 60px); }
+.finding[data-level="notice"] { border-left-color: var(--notice); background: linear-gradient(180deg, var(--notice-bg), #fffefa 60px); }
+
+.finding-head {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px;
+  width: 100%;
+  background: none; border: 0; text-align: left;
+  color: inherit;
+}
+.finding-head:hover { background: rgba(35, 37, 42, .025); }
+.idx {
+  font-family: var(--mono); font-size: 11.5px; color: var(--faint);
+  min-width: 22px;
+}
+.badge {
+  font-size: 11px; padding: 2px 8px; border-radius: 2px;
+  border: 1px solid currentColor; white-space: nowrap; letter-spacing: .04em;
+}
+.badge.red { color: var(--red); background: #fff; }
+.badge.high { color: var(--high); background: #fff; }
+.badge.notice { color: var(--notice); background: #fff; }
+.finding-name { font-family: var(--serif); font-weight: 700; font-size: 15px; flex: 1; }
+.finding-count { font-size: 11.5px; color: var(--faint); }
+.chevron { color: var(--faint); font-size: 12px; transition: transform .18s; }
+.finding.is-open .chevron { transform: rotate(90deg); }
+
+.finding-body { display: none; padding: 2px 16px 16px 46px; }
+.finding.is-open .finding-body { display: block; }
+
+.block { margin-top: 12px; }
+.block-label {
+  font-size: 11px; letter-spacing: .14em; color: var(--faint);
+  text-transform: uppercase; margin-bottom: 5px;
+}
+.snippet {
+  font-family: var(--serif);
+  font-size: 14px;
+  background: #fbf6e8;
+  border: 1px solid var(--line-soft);
+  border-left: 3px solid #c9bfa6;
+  padding: 10px 12px;
+  border-radius: 2px;
+  line-height: 1.8;
+  color: #3a3d43;
+  margin-bottom: 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.snippet mark {
+  background: rgba(173, 53, 42, .16);
+  color: #7d2018;
+  padding: 0 2px;
+  border-radius: 1px;
+  font-weight: 700;
+}
+.hit-detail {
+  font-size: 12.5px; color: var(--high);
+  background: var(--high-bg);
+  border: 1px dashed #e3cfa6;
+  padding: 6px 10px; border-radius: 2px;
+}
+.explain { font-size: 13.8px; color: #3f444b; }
+.basis-list { display: flex; flex-direction: column; gap: 8px; }
+.basis {
+  font-size: 13px;
+  border-left: 2px solid #cfc7b5;
+  padding: 2px 0 2px 10px;
+}
+.basis-code {
+  font-weight: 700;
+  font-family: var(--serif);
+  color: #3a3d43;
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+}
+.confirm-tag {
+  font-family: var(--sans); font-size: 10.5px; font-weight: 400;
+  color: var(--high); border: 1px solid #e0c79a; background: #fffaf0;
+  padding: 0 5px; border-radius: 2px;
+}
+.basis-quote { color: var(--muted); font-size: 12.6px; margin-top: 2px; line-height: 1.72; }
+.fix { font-size: 13.8px; color: #3f444b; }
+.fix::before { content: "→ "; color: var(--good); font-weight: 700; }
+
+.script-box {
+  background: var(--ink);
+  color: #f6f2e7;
+  border-radius: 2px;
+  padding: 13px 15px;
+  font-size: 13.5px;
+  line-height: 1.8;
+  position: relative;
+}
+.script-box p { white-space: pre-wrap; padding-right: 74px; }
+.copy-btn {
+  position: absolute; top: 9px; right: 9px;
+  background: rgba(255, 253, 247, .12);
+  border: 1px solid rgba(255, 253, 247, .3);
+  color: #f6f2e7;
+  font-size: 11.5px; padding: 4px 9px; border-radius: 2px;
+}
+.copy-btn:hover { background: rgba(255, 253, 247, .22); }
+.copy-btn.is-done { background: #2c6e4f; border-color: #2c6e4f; }
+
+/* 原文对照 */
+.source-tools { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.source-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--serif);
+  font-size: 13.8px;
+  line-height: 2;
+  background: #fbf9f2;
+  border: 1px solid var(--line-soft);
+  padding: 16px 18px;
+  border-radius: 2px;
+  max-height: 420px;
+  overflow: auto;
+  margin: 0;
+  color: #3a3d43;
+}
+.source-text mark { padding: 0 1px; border-radius: 1px; }
+.source-text mark[data-level="red"] { background: rgba(173, 53, 42, .2); box-shadow: inset 0 -2px 0 var(--red); }
+.source-text mark[data-level="high"] { background: rgba(168, 102, 0, .18); box-shadow: inset 0 -2px 0 var(--high); }
+.source-text mark[data-level="notice"] { background: rgba(42, 98, 143, .16); box-shadow: inset 0 -2px 0 var(--notice); }
+
+.sheet-foot {
+  margin-top: 32px; padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 11.5px; color: var(--faint); line-height: 1.8;
+}
+.sheet-foot .sign { margin-top: 6px; font-family: var(--serif); }
+
+/* ---------- 纠纷模式 ---------- */
+.dispute-card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  padding: 20px 22px;
+  margin-bottom: 16px;
+}
+.dispute-card > h3 {
+  font-size: 17px; margin-bottom: 4px;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.dispute-card > h3 .num-tag {
+  font-family: var(--mono); font-size: 11px; color: #fff;
+  background: var(--ink); padding: 2px 7px; border-radius: 2px;
+}
+.dispute-desc { font-size: 12.8px; color: var(--muted); margin-bottom: 14px; }
+
+.evidence-group { margin-top: 14px; }
+.evidence-group h4 {
+  font-family: var(--serif); font-size: 14px; margin-bottom: 7px;
+  color: #3a3d43; padding-bottom: 5px; border-bottom: 1px dashed var(--line);
+}
+.evidence-group ul { margin: 0; padding-left: 0; list-style: none; }
+.evidence-group li {
+  font-size: 13.3px; color: #454a52; padding: 5px 0 5px 22px; position: relative; line-height: 1.65;
+}
+.evidence-group li::before {
+  content: "□"; position: absolute; left: 2px; color: #b3aa96; font-size: 13px;
+}
+
+.channels { display: grid; grid-template-columns: repeat(auto-fit, minmax(268px, 1fr)); gap: 12px; }
+.channel {
+  border: 1px solid var(--line-soft);
+  border-top: 2px solid #cfc7b5;
+  padding: 12px 14px;
+  border-radius: 2px;
+  background: #fffefa;
+}
+.channel.is-recommended { border-top-color: var(--red); background: #fffcf6; }
+.channel-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
+.channel-head strong { font-family: var(--serif); font-size: 14px; }
+.channel-tag {
+  font-size: 10.5px; color: var(--muted); border: 1px solid var(--line);
+  padding: 0 6px; border-radius: 2px; background: #fff;
+}
+.rec-tag { font-size: 10.5px; color: var(--red); border: 1px solid #e3b8b0; background: var(--red-bg); padding: 0 6px; border-radius: 2px; }
+.channel p { font-size: 12.6px; color: var(--muted); line-height: 1.68; }
+.channel .how { margin-top: 5px; font-size: 12.4px; color: #4c5158; }
+
+.template-tools { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+pre.template {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--serif);
+  font-size: 13.2px;
+  line-height: 1.95;
+  background: #fbf9f2;
+  border: 1px solid var(--line);
+  padding: 20px 22px;
+  border-radius: 2px;
+  margin: 0;
+  max-height: 560px;
+  overflow: auto;
+}
+.tips ul { margin: 0; padding-left: 18px; }
+.tips li { font-size: 13.3px; color: #454a52; margin-bottom: 6px; line-height: 1.7; }
+
+/* ---------- 其他 ---------- */
+.foot {
+  display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 16px clamp(16px, 4vw, 44px) 30px;
+  font-size: 11.5px; color: var(--faint);
+  max-width: 1040px; margin: 0 auto;
+}
+
+.toast {
+  position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%) translateY(8px);
+  background: var(--ink); color: #fffdf7; padding: 10px 18px;
+  font-size: 13px; border-radius: 2px; z-index: 99; opacity: 0;
+  transition: opacity .2s, transform .2s;
+  box-shadow: 0 10px 24px -14px rgba(0, 0, 0, .8);
+}
+.toast.is-show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+.loading-line { font-size: 13px; color: var(--muted); text-align: center; padding: 26px; }
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 720px) {
+  .sheet-head { flex-direction: column; }
+  .score-block { align-self: flex-start; }
+  .finding-body { padding-left: 16px; }
+  .stat-row { gap: 16px; }
+  .brand-text p { display: none; }
+  textarea { min-height: 240px; }
+}
+
+/* ---------- 打印 ---------- */
+@media print {
+  @page { size: A4; margin: 14mm 12mm; }
+  html, body { background: #fff !important; background-image: none !important; font-size: 11.5pt; }
+  .topbar, .foot, .report-toolbar, .no-print, .toast, .source-tools { display: none !important; }
+  .shell { max-width: none; padding: 0; }
+  .view { display: none !important; }
+  .view.is-active { display: block !important; }
+  .sheet, .dispute-card {
+    border: none; box-shadow: none; padding: 0; background: #fff !important;
+  }
+  .sheet::before { display: none; }
+  .sheet-head { border-bottom: 2px solid #000; }
+  .finding { break-inside: auto; background: #fff !important; }
+  .finding-head { break-inside: avoid; break-after: avoid; }
+  .finding-body { display: block !important; padding: 2px 8px 8px 32px; }
+  .finding-head .chevron { display: none; }
+  .block { margin-top: 7px; break-inside: avoid; page-break-inside: avoid; }
+  .block-label { font-size: 8pt; margin-bottom: 3px; }
+  .snippet { font-size: 9.8pt; padding: 6px 9px; margin-bottom: 5px; }
+  .explain, .fix { font-size: 9.8pt; line-height: 1.62; }
+  .basis { font-size: 9.4pt; }
+  .basis-quote { font-size: 9.2pt; line-height: 1.55; }
+  .script-box { font-size: 9.6pt; line-height: 1.62; padding: 9px 11px; }
+  .hit-detail { font-size: 9pt; padding: 4px 8px; }
+  .section-title { margin: 16px 0 9px; font-size: 13pt; }
+  .sheet-foot { margin-top: 18px; }
+  .script-box { background: #f4f1e8 !important; color: #000 !important; border: 1px solid #bbb; }
+  .script-box p { padding-right: 0; }
+  .copy-btn { display: none; }
+  .source-text { max-height: none; overflow: visible; }
+  pre.template { max-height: none; overflow: visible; }
+  .channels { grid-template-columns: 1fr 1fr; }
+  .channel { break-inside: avoid; }
+  a { text-decoration: none; color: #000; }
+}
+
+  </style>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🩺</text></svg>" />
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">体</span>
+      <div class="brand-text">
+        <h1>兼职合同体检</h1>
+        <p>OfferCheck · 大学生兼职 / 实习合同风险审查</p>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab is-active" data-view="input">① 录入合同</button>
+      <button class="tab" data-view="report" disabled>② 体检报告</button>
+      <button class="tab" data-view="dispute" disabled>③ 纠纷模式</button>
+    </nav>
+  </header>
+
+  <main class="shell">
+    <!-- ============ 录入 ============ -->
+    <section class="view is-active" id="view-input">
+      <div class="intro">
+        <h2>把合同贴进来，先做一次「体检」</h2>
+        <p>支持粘贴兼职协议、实习协议、劳务协议或招聘信息里的条款描述，也可以<strong>直接上传合同照片 / 截图</strong>（jpg、png、webp），由<strong>浏览器端 OCR</strong> 识别成文字后<strong>先给你核对修改，再开始扫描</strong>。<strong>所有规则比对、报告生成都在你的浏览器里完成，合同文本与图片不会上传任何服务器。</strong></p>
+      </div>
+
+      <div class="editor-card">
+        <div class="upload-panel no-print" id="upload-panel">
+          <div class="drop-zone" id="drop-zone" role="button" tabindex="0" aria-label="上传合同照片或截图">
+            <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp" multiple hidden />
+            <span class="dz-icon" aria-hidden="true">＋</span>
+            <div class="dz-text">
+              <p class="dz-title">把合同照片 / 截图拖到这里，或 <span class="dz-link">点选图片</span></p>
+              <p class="dz-hint">jpg / png / webp · 单张 ≤ 10MB · 最多 6 张，按选择顺序合并成一段文字</p>
+            </div>
+          </div>
+          <div class="ocr-banner" id="ocr-banner" hidden></div>
+          <div class="ocr-progress" id="ocr-progress" hidden aria-live="polite"></div>
+          <div class="thumbs" id="thumbs"></div>
+        </div>
+
+        <div class="editor-head">
+          <label for="contract-text">合同 / 招聘信息原文（可编辑）</label>
+          <span class="counter" id="char-count">0 字</span>
+        </div>
+        <textarea id="contract-text" spellcheck="false" placeholder="在这里粘贴合同全文，或招聘信息中关于薪资、押金、试用期、加班的描述……&#10;&#10;例如：&#10;三、乙方入职时须缴纳工服押金 200 元，押金在离职时退还。&#10;六、乙方迟到 10 分钟以上每次罚款 50 元。"></textarea>
+
+        <div class="samples" id="samples">
+          <span class="samples-label">没有现成合同？试试内置样例：</span>
+          <div class="samples-list" id="samples-list"></div>
+        </div>
+
+        <div class="editor-actions">
+          <button class="btn btn-ghost" id="btn-clear">清空</button>
+          <button class="btn btn-primary" id="btn-analyze">
+            <span class="btn-label">开始体检</span>
+            <span class="btn-loading" hidden>正在比对 25 条规则…</span>
+          </button>
+        </div>
+        <div class="error-box" id="error-box" hidden></div>
+      </div>
+
+      <div class="hint-grid">
+        <div class="hint">
+          <h3>这版能查什么</h3>
+          <p>押金收费、扣证件、试用期无薪或超长、薪资模糊、不签书面协议、放弃社保、工伤自负、迟到罚款、离职扣薪、竞业限制、肖像与版权条款、自动续约、口头承诺、中介费、强制加班、违约金、单方调岗等 25 类。</p>
+        </div>
+        <div class="hint">
+          <h3>图片识别说明</h3>
+          <p>使用浏览器端 Tesseract.js（chi_sim + eng）识别，不调用付费接口。识别引擎脚本随本站提供，中英文语言包在<strong>第一次上传图片时</strong>才从 CDN 下载并缓存，因此纯文字功能完全离线可用。手写体、严重反光或倾斜的照片可能识别不出字，会给出明确提示，可换图重试或直接手打。</p>
+        </div>
+        <div class="hint">
+          <h3>适用边界</h3>
+          <p>大学生勤工助学多数情形不认定为劳动关系（劳部发〔1995〕309 号第 12 条），报告中的劳动法条文按「参照适用」理解。规则匹配可能漏判，重大纠纷请咨询 12348 法律援助。</p>
+        </div>
+        <div class="hint">
+          <h3>隐私</h3>
+          <p>纯前端运行：没有后端、没有数据库、没有访问日志，合同文本只存在于当前页面的内存里，刷新或关闭即清除。图片也同样只在本地参与识别。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 报告 ============ -->
+    <section class="view" id="view-report">
+      <div class="report-toolbar no-print">
+        <button class="btn btn-ghost" id="btn-back">← 返回修改</button>
+        <div class="spacer"></div>
+        <button class="btn btn-ghost" id="btn-copy-all">复制全部话术</button>
+        <button class="btn btn-ghost" id="btn-print">打印 / 存为 PDF</button>
+        <button class="btn btn-primary" id="btn-to-dispute">进入纠纷模式 →</button>
+      </div>
+
+      <article class="sheet" id="report-sheet">
+        <div class="sheet-head">
+          <div class="sheet-title">
+            <p class="kicker">合同体检报告 · CONTRACT CHECKUP</p>
+            <h2>兼职 / 实习合同风险体检单</h2>
+            <p class="meta-line" id="report-meta"></p>
+          </div>
+          <div class="score-block">
+            <div class="score-ring" id="score-ring">
+              <span class="score-num" id="score-num">--</span>
+              <span class="score-unit">分</span>
+            </div>
+            <div class="grade-stamp" id="grade-stamp">--</div>
+          </div>
+        </div>
+
+        <div class="stat-row" id="stat-row"></div>
+        <div class="verdict" id="verdict"></div>
+
+        <div class="notes" id="report-notes"></div>
+
+        <h3 class="section-title">一、风险条款明细<span class="section-sub" id="detail-sub"></span></h3>
+        <div class="findings" id="findings"></div>
+
+        <h3 class="section-title">二、原文对照<span class="section-sub">高亮处即命中的风险语句</span></h3>
+        <div class="source-tools no-print">
+          <button class="btn btn-mini" id="btn-toggle-source">切换纯文本</button>
+        </div>
+        <pre class="source-text" id="source-text"></pre>
+
+        <div class="sheet-foot">
+          <p>本报告由浏览器内规则引擎自动生成，共比对 25 条风险规则。报告不构成法律意见；条文号标注「需人工确认」的，请以官方发布文本为准。</p>
+          <p class="sign">体检机构：OfferCheck 规则引擎 ｜ 报告编号 <span id="report-id">--</span></p>
+        </div>
+      </article>
+    </section>
+
+    <!-- ============ 纠纷 ============ -->
+    <section class="view" id="view-dispute">
+      <div class="report-toolbar no-print">
+        <button class="btn btn-ghost" id="btn-dispute-back">← 回到报告</button>
+        <div class="spacer"></div>
+        <button class="btn btn-ghost" id="btn-download-all">下载全套材料</button>
+        <button class="btn btn-ghost" id="btn-print-dispute">打印 / 存为 PDF</button>
+      </div>
+
+      <div class="error-box" id="dispute-error" hidden></div>
+      <div id="dispute-body"></div>
+    </section>
+  </main>
+
+  <footer class="foot no-print">
+    <span>兼职合同体检 · 纯静态版</span>
+    <span>规则引擎在浏览器运行 · 25 条规则 · 不存储、不上传合同文本</span>
+  </footer>
+
+  <div class="toast" id="toast" hidden></div>
+<script>window.OFFERCHECK_SINGLE_FILE = true;</script>
+  <script>
+/**
+ * 兼职合同体检 · 浏览器端规则引擎（自动生成，请勿手改）
+ * 由 scripts/build-static.js 从 src/{rules,engine,dispute}.js 打包，
+ * 仅做了一层 CommonJS 包装，逻辑与 Node 版完全一致。
+ */
+(function (global) {
+  'use strict';
+  var defs = {};
+  var cache = {};
+
+  function req(id) {
+    if (cache[id]) return cache[id].exports;
+    if (!defs[id]) throw new Error('模块不存在：' + id);
+    var mod = (cache[id] = { exports: {} });
+    defs[id](mod, mod.exports, req);
+    return mod.exports;
+  }
+
+/* ---- src/rules.js ---- */
+defs["./rules"] = function (module, exports, require) {
+/**
+ * 风险规则库（25 条）
+ * 每条规则包含：触发词/正则、风险等级、解释模板、法律依据、修改建议、谈判话术、证据要点。
+ *
+ * 法律依据说明：
+ * - 只引用公开发布的法规，条文号按现行有效版本核对；
+ * - 拿不准条文号的地方标注 confirm: true，前端显示「条文号需人工确认」；
+ * - 大学生兼职 / 勤工助学在多数情形下不认定为劳动关系（劳部发〔1995〕309号第 12 条），
+ *   因此报告统一提示「参照适用」，不承诺必然适用劳动法全部保护。
+ */
+
+const L = '《中华人民共和国劳动合同法》';
+const LL = '《中华人民共和国劳动法》';
+const WAGE = '《工资支付暂行规定》（劳部发〔1994〕489号）';
+const INS = '《中华人民共和国社会保险法》';
+const INJ = '《工伤保险条例》';
+const CIV = '《中华人民共和国民法典》';
+const COPY = '《中华人民共和国著作权法》';
+const ARB = '《中华人民共和国劳动争议调解仲裁法》';
+
+const RULES = [
+  {
+    id: 'deposit',
+    name: '收取押金或保证金',
+    level: 'red',
+    category: '乱收费',
+    patterns: [
+      /(收取|缴纳|交纳|交|需|须|要求|预交)[^。；\n]{0,12}(押金|保证金)/,
+      /(押金|保证金)[^。；\n]{0,12}(元|元整|\/人)/,
+    ],
+    explain:
+      '用人单位以「押金」「保证金」「设备押金」等名义向劳动者收钱，是法律明确禁止的行为。即使合同写「自愿缴纳」「离职全额退还」，也不能改变其违法性质。实际纠纷中，押金往往被以「未做满工期」「设备损坏」等理由扣住，追讨成本远高于金额本身。',
+    basis: [
+      {
+        code: `${L}第九条`,
+        quote:
+          '用人单位招用劳动者，不得扣押劳动者的居民身份证和其他证件，不得要求劳动者提供担保或者以其他名义向劳动者收取财物。',
+      },
+      {
+        code: `${L}第八十四条第二款`,
+        quote:
+          '用人单位违反本法规定，以担保或者其他名义向劳动者收取财物的，由劳动行政部门责令限期退还劳动者本人，并以每人五百元以上二千元以下的标准处以罚款；给劳动者造成损害的，应当承担赔偿责任。',
+      },
+    ],
+    fix:
+      '整条删除。若岗位确实涉及工服、设备、钥匙，改为「登记领用清单 + 损坏照价赔偿」的书面确认，不预收现金；押金一分不交。',
+    script:
+      '您好，协议里要求我先交押金这一条，我查了《劳动合同法》第九条，用人单位招用劳动者不得以任何名义向劳动者收取财物，这条是明确禁止的。这笔钱我没办法交，能不能把这一条去掉？如果岗位需要工服或设备，我可以按公司流程登记领用并签字确认，不涉及押金。',
+    evidence: ['押金收据 / 转账记录（备注用途）', '招聘页面或聊天中要求交押金的截图', '协议中含有押金条款的原文页'],
+    claims: ['返还违法收取的押金（保证金）'],
+    claimKey: 'deposit',
+  },
+  {
+    id: 'training_fee',
+    name: '收取培训费 / 岗前培训费',
+    level: 'high',
+    category: '乱收费',
+    patterns: [
+      /(培训费|培训费用|培训押金|培训保证金|岗前培训费|技能培训费)/,
+      /(培训)[^。；\n]{0,12}(费用)[^。；\n]{0,12}(自付|自理|自行承担|从工资中?扣)/,
+      /(从工资中?扣除|工资里扣)[^。；\n]{0,12}(培训)/,
+    ],
+    explain:
+      '法律只允许一种「要你赔培训钱」的情形：用人单位为你支付了有凭证的专项培训费用、对你进行专业技术培训，并约定了服务期，此时违约金不得超过培训费用（第二十二条）。先向你收培训费、或把培训费摊到你头上，都不在这个范围内，「培训后必须做满 X 个月否则赔钱」也常被滥用。',
+    basis: [
+      {
+        code: `${L}第九条`,
+        quote: '用人单位招用劳动者，不得要求劳动者提供担保或者以其他名义向劳动者收取财物。',
+      },
+      {
+        code: `${L}第二十二条`,
+        quote:
+          '用人单位为劳动者提供专项培训费用，对其进行专业技术培训的，可以与该劳动者订立协议，约定服务期。劳动者违反服务期约定的，应当按照约定向用人单位支付违约金。违约金的数额不得超过用人单位提供的培训费用。',
+      },
+    ],
+    fix:
+      '取消收费条款。若公司确有专项培训，应写明培训内容、费用凭证金额、服务期长度，并约定违约金不超过实际培训费用、按已服务时间递减。',
+    script:
+      '关于培训费这一条，我理解公司培训有成本，但《劳动合同法》第九条禁止向劳动者收取财物，第二十二条也只允许在「公司出钱做专项培训 + 约定服务期」的情况下约定违约金，而且违约金不能超过实际培训费。我的建议是：培训期间不收费，如果公司确实投入了专项培训，可以写清培训项目和费用凭证，我接受按剩余服务期递减的合理约定。',
+    evidence: ['培训费收据或转账记录', '培训通知、课程安排', '协议中培训费 / 服务期条款原文'],
+    claims: ['返还违法收取的培训费'],
+    claimKey: 'fee',
+  },
+  {
+    id: 'uniform_fee',
+    name: '收取服装费 / 工服费',
+    level: 'high',
+    category: '乱收费',
+    patterns: [/(服装费|工服费|工作服费|工装费|制服费|服装押金|工服押金)/],
+    explain:
+      '工服属于用人单位为经营需要提供的劳动条件，费用应由单位承担。以「服装费」名义向兼职学生收钱，实质仍是变相收取财物，且常与「未做满工期不退服装费」绑定。',
+    basis: [
+      {
+        code: `${L}第九条`,
+        quote: '用人单位招用劳动者，不得要求劳动者提供担保或者以其他名义向劳动者收取财物。',
+      },
+      {
+        code: `${L}第八十四条第二款`,
+        quote: '以担保或者其他名义向劳动者收取财物的，由劳动行政部门责令限期退还劳动者本人，并以每人五百元以上二千元以下的标准处以罚款。',
+      },
+    ],
+    fix: '删除收费条款，改为「工服由公司统一配发，离职时归还，正常磨损不追究」。',
+    script:
+      '工服是公司经营需要的用品，费用一般应由公司承担。协议里让我交服装费这一条，我没办法接受。《劳动合同法》第九条明确禁止用人单位以任何名义向劳动者收取财物。工服我可以按公司规定领用、离职时归还，但费用这块希望能去掉。',
+    evidence: ['服装费收据', '工服领用记录', '协议中服装费条款原文'],
+    claims: ['返还违法收取的服装费'],
+    claimKey: 'fee',
+  },
+  {
+    id: 'medical_fee',
+    name: '要求自费入职体检',
+    level: 'high',
+    category: '乱收费',
+    patterns: [
+      /(体检费|体检费用)[^。；\n]{0,15}(自费|自理|自行承担|自行负责|由(乙方|本人|个人|学生)承担|自己出|不予报销)/,
+      /(自费|自理|自行承担)[^。；\n]{0,15}(体检费|体检)/,
+      /(健康证)[^。；\n]{0,15}(自费|自理|自行办理|费用自理)/,
+    ],
+    explain:
+      '入职体检是用人单位招聘环节的一部分，费用通常应由用人单位承担；若岗位存在职业病危害，上岗前职业健康检查费用依法由用人单位承担。要求兼职学生先自费体检、再以「体检不合格」为由不录用，实际损失由学生承担，是常见套路。',
+    basis: [
+      {
+        code: '《中华人民共和国职业病防治法》第三十五条',
+        quote: '对从事接触职业病危害的作业的劳动者，用人单位应当组织上岗前、在岗期间和离岗时的职业健康检查。职业健康检查费用由用人单位承担。',
+        confirm: true,
+      },
+      {
+        code: `${L}第九条`,
+        quote: '用人单位招用劳动者，不得要求劳动者提供担保或者以其他名义向劳动者收取财物。',
+      },
+    ],
+    fix: '约定「体检由公司统一安排并承担费用」；若必须自费，写明「入职满 X 天后凭发票报销」。',
+    script:
+      '体检这块我想确认一下：入职体检是招聘流程的一部分，费用一般由公司承担，接触职业危害岗位的职业健康检查费用更是法定由单位承担。如果公司坚持自费，能否在协议里写明「入职满一个月凭发票全额报销」？这样对双方都更清楚。',
+    evidence: ['体检费发票', '体检通知或聊天记录', '协议中体检费条款原文'],
+    claims: ['返还体检费用'],
+    claimKey: 'fee',
+  },
+  {
+    id: 'id_card',
+    name: '扣押身份证 / 学生证等证件',
+    level: 'red',
+    category: '人身权利',
+    patterns: [
+      /(扣押|扣留|上交|交由|保管)[^。；\n]{0,12}(身份证|学生证|毕业证|学位证|护照|银行卡|证件)/,
+      /(身份证|学生证|毕业证|学位证|护照|银行卡)[^。；\n]{0,12}(上交|扣押|扣留|交由|保管|暂存)/,
+    ],
+    explain:
+      '扣押证件是法律明文禁止的行为，人社部门可责令限期退还并处罚。证件被扣会让你在维权、离职、办其他手续时完全被动，也常被用于强迫继续工作。任何情况下都不要把身份证原件交给对方保管。',
+    basis: [
+      {
+        code: `${L}第九条`,
+        quote: '用人单位招用劳动者，不得扣押劳动者的居民身份证和其他证件，不得要求劳动者提供担保或者以其他名义向劳动者收取财物。',
+      },
+      {
+        code: `${L}第八十四条第一款`,
+        quote: '用人单位违反本法规定，扣押劳动者居民身份证等证件的，由劳动行政部门责令限期退还劳动者本人，并依照有关法律规定给予处罚。',
+      },
+    ],
+    fix: '删除该条。仅提供复印件并在复印件上注明「仅供入职核验使用」，原件当场取回。',
+    script:
+      '身份证原件我需要自己保管，这是《劳动合同法》第九条明确禁止用人单位扣押的。我可以提供复印件并注明「仅供入职核验使用」，核验完原件我当场带走。如果公司坚持要留存原件，这条我没法签。',
+    evidence: ['被扣押证件的记录/交接单', '要求上交证件的聊天记录', '协议中扣证条款原文'],
+    claims: ['返还被扣押的证件'],
+  },
+  {
+    id: 'probation_unpaid',
+    name: '试用期 / 试岗期无薪',
+    level: 'red',
+    category: '报酬',
+    patterns: [
+      /(试用期|实习期|试岗期|试工期|见习期|考察期)[^。；\n]{0,30}(无薪|无工资|不支付工资|不发放工资|不发工资|没有工资|无报酬|不发放报酬|零工资|无底薪)/,
+      /(无薪|不带薪|无工资|不发工资|不发放工资)[^。；\n]{0,12}(试用|试岗|实习|见习|培训期)/,
+      /(试岗|试工|试做)[^。；\n]{0,12}(无薪|无工资|不发工资|没有报酬)/,
+    ],
+    explain:
+      '「先做几天看表现，不给钱」是最典型的坑。只要实际提供了劳动，就应当获得报酬：构成劳动关系的，试用期工资不得低于本单位同岗位最低档工资或约定工资的 80%，且不得低于当地最低工资标准；不构成劳动关系的劳务/实习，也应按约定支付报酬，「白干」没有法律依据。',
+    basis: [
+      {
+        code: `${L}第二十条`,
+        quote:
+          '劳动者在试用期的工资不得低于本单位相同岗位最低档工资或者劳动合同约定工资的百分之八十，并不得低于用人单位所在地的最低工资标准。',
+      },
+      {
+        code: `${L}第二十八条`,
+        quote: '劳动合同被确认无效，劳动者已付出劳动的，用人单位应当向劳动者支付劳动报酬。',
+      },
+    ],
+    fix: '写明试用/试岗期的具体工资标准与结算日；未约定报酬的，按同岗位或当地最低工资标准主张。不接受「无薪试岗」。',
+    script:
+      '关于试岗期不支付报酬这条，我没办法接受。只要我实际到岗提供了劳动，就应该有报酬，这是《劳动合同法》第二十条、第二十八条的基本要求。我可以接受试岗期工资按正式工资的 80% 计算，但需要有明确的金额和结算时间写进协议。',
+    evidence: ['排班表 / 打卡记录 / 工作群消息', '实际工作成果（文件、聊天、工单）', '约定无薪试岗的原文'],
+    claims: ['支付试用（试岗）期间的劳动报酬'],
+  },
+  {
+    id: 'probation_too_long',
+    name: '试用期约定超长',
+    level: 'red',
+    category: '期限',
+    patterns: [],
+    check: 'probation',
+    explain:
+      '试用期长度由合同期限决定，且有硬上限：合同不满 3 个月不得约定试用期；3 个月以上不满 1 年最长 1 个月；1 年以上不满 3 年最长 2 个月；3 年以上或无固定期限最长 6 个月。同一单位对同一人只能约定一次试用期，试用期包含在合同期限内。',
+    basis: [
+      {
+        code: `${L}第十九条`,
+        quote:
+          '劳动合同期限三个月以上不满一年的，试用期不得超过一个月；劳动合同期限一年以上不满三年的，试用期不得超过二个月；三年以上固定期限和无固定期限的劳动合同，试用期不得超过六个月。……劳动合同期限不满三个月的，不得约定试用期。',
+      },
+      {
+        code: `${L}第八十三条`,
+        quote:
+          '用人单位违反本法规定与劳动者约定试用期的，由劳动行政部门责令改正；违法约定的试用期已经履行的，由用人单位以劳动者试用期满月工资为标准，按已经履行的超过法定试用期的期间向劳动者支付赔偿金。',
+      },
+    ],
+    fix: '按合同期限把试用期压到法定上限内；超期部分可主张按试用期满月工资标准赔偿。实习协议中的「实习期」不适用试用期上限，但超长无薪实习存在被认定为变相用工的风险。',
+    script:
+      '我看了下试用期的约定，《劳动合同法》第十九条对试用期有明确上限：合同期一年以上不满三年的最长 2 个月，三年以上最长 6 个月，不满 3 个月的不能约定试用期。我们这份合同的期限对应的上限是【填写】，能否把试用期调整为符合规定的长度？',
+    evidence: ['合同期限与试用期条款原文', '工资条 / 转正通知', '实际到岗与转正时间记录'],
+    claims: ['支付违法约定试用期的赔偿金'],
+  },
+  {
+    id: 'salary_vague',
+    name: '薪资条款模糊或低于最低标准',
+    level: 'high',
+    category: '报酬',
+    patterns: [
+      /(工资|薪资|薪酬|报酬|月薪|日薪|时薪)[^。；\n]{0,15}(面议|另议|看情况|视情况|按公司规定|按考核|以实际发放为准|不固定|保密|待定|再定)/,
+      /(工资|薪资|薪酬|报酬)[^。；\n]{0,12}(低于|不足)[^。；\n]{0,12}最低工资/,
+      /(底薪|基本工资)[^。；\n]{0,12}(0|零|无)[^。；\n]{0,6}(元|底薪)/,
+    ],
+    explain:
+      '劳动报酬是合同必备条款（第十七条）。写「工资面议」「按公司规定」「以实际发放为准」，等于把定价权完全交给对方，出现少发、拖发时你几乎无法举证应得金额。若约定低于当地最低工资标准，该约定无效。',
+    basis: [
+      {
+        code: `${L}第十七条`,
+        quote: '劳动合同应当具备以下条款：……（六）劳动报酬；（七）社会保险；（八）劳动保护、劳动条件和职业危害防护。',
+      },
+      {
+        code: `${L}第十一条`,
+        quote:
+          '用人单位未在用工的同时订立书面劳动合同，与劳动者约定的劳动报酬不明确的，新招用的劳动者的劳动报酬按照集体合同规定的标准执行；没有集体合同或者集体合同未规定的，实行同工同酬。',
+      },
+      {
+        code: `${LL}第四十八条`,
+        quote: '用人单位支付劳动者的工资不得低于当地最低工资标准。',
+      },
+    ],
+    fix: '写明具体金额（元/小时 或 元/月）、计算方式、发薪日、支付方式（银行转账），加班/提成的计算规则单独列明。',
+    script:
+      '薪资这块希望能写明确：具体金额（元/小时或元/月）、结算周期和发薪日、支付方式。现在的表述是「按公司规定」，一旦发生争议我没办法证明应得多少。《劳动合同法》第十七条把劳动报酬列为必备条款，麻烦补一个明确的数字和发薪日，我这边就可以签。',
+    evidence: ['招聘信息中承诺的薪资截图', '工资条 / 银行流水', '协议中薪资条款原文'],
+    claims: ['支付工资差额'],
+  },
+  {
+    id: 'no_written_contract',
+    name: '不签书面协议 / 只做口头约定',
+    level: 'high',
+    category: '合同形式',
+    patterns: [
+      /(不(签|签订|签订)合同|无需(签|签订)合同|不用(签|签订)合同|不签协议|无需签协议)/,
+      /(口头(约定|协议|说好)|先干着|先做着|来了再说)/,
+      /(转正后|入职后|满\s*\d+\s*个月后)[^。；\n]{0,12}(再)?(签|签订|补签)[^。；\n]{0,8}(合同|协议)/,
+      /(试岗|试工|试用)[^。；\n]{0,10}(不签|无需签|暂不签)/,
+    ],
+    explain:
+      '没有书面协议，工时、工资、工作内容全靠对方一句话，出事时你连「给谁干活」都难证明。若构成劳动关系，用人单位应在用工之日起一个月内订立书面合同，超过一个月不满一年未签的，应按月支付二倍工资。在校生勤工助学可不签劳动合同，但仍强烈建议签书面协议，把报酬、工时、安全责任写清楚。',
+    basis: [
+      {
+        code: `${L}第十条`,
+        quote: '建立劳动关系，应当订立书面劳动合同。已建立劳动关系，未同时订立书面劳动合同的，应当自用工之日起一个月内订立书面劳动合同。',
+      },
+      {
+        code: `${L}第八十二条`,
+        quote: '用人单位自用工之日起超过一个月不满一年未与劳动者订立书面劳动合同的，应当向劳动者每月支付二倍的工资。',
+      },
+      {
+        code: '《关于贯彻执行〈中华人民共和国劳动法〉若干问题的意见》（劳部发〔1995〕309号）第12条',
+        quote: '在校生利用业余时间勤工助学，不视为就业，未建立劳动关系，可以不签订劳动合同。',
+        confirm: true,
+      },
+    ],
+    fix: '要求签署书面协议（兼职协议/实习协议即可），至少写明：双方身份、工作内容与地点、工时、报酬标准与发薪日、结算与解除方式、安全责任。',
+    script:
+      '我希望能先签一份书面协议再开始工作，哪怕是一页纸的兼职协议也行。需要写清工作内容、工时、报酬标准和发薪日。《劳动合同法》第十条要求建立劳动关系一个月内订立书面合同，这样对双方都有保障。如果公司有模板，我可以当场看并签。',
+    evidence: ['招聘信息 / offer 截图', '工作安排聊天记录', '考勤、工牌、工作群成员截图'],
+    claims: ['支付未订立书面劳动合同的二倍工资差额'],
+  },
+  {
+    id: 'waive_social_insurance',
+    name: '约定自愿放弃社保 / 以补贴代替社保',
+    level: 'red',
+    category: '社会保险',
+    patterns: [
+      /(自愿放弃|放弃)[^。；\n]{0,10}(社会保险|社保|五险|养老保险|医疗保险)/,
+      /(不(缴|缴纳|购买|办理)|无需(缴|缴纳))[^。；\n]{0,10}(社会保险|社保|五险|工伤保险)/,
+      /(社保|社会保险)[^。；\n]{0,12}(补贴|补助|折现)[^。；\n]{0,12}(发放|随工资|并入工资|代替)/,
+      /(以(现金|补贴|补助))[^。；\n]{0,10}(代替|替代)[^。；\n]{0,6}(社保|社会保险)/,
+      /(自行(缴纳|购买))[^。；\n]{0,10}(社保|社会保险)/,
+    ],
+    explain:
+      '社保是法定强制义务，不能由双方「协商放弃」。写「自愿放弃社保」的条款本身无效，单位仍应补缴；你还可以据此解除合同并主张经济补偿。用几百元「社保补贴」换掉社保，看似多拿钱，实际丢的是医保报销、工伤保障和养老缴费年限——兼职期间发生意外，这笔亏最大。',
+    basis: [
+      {
+        code: `${INS}第五十八条`,
+        quote: '用人单位应当自用工之日起三十日内为其职工向社会保险经办机构申请办理社会保险登记。',
+      },
+      {
+        code: `${L}第二十六条`,
+        quote: '下列劳动合同无效或者部分无效：……（二）用人单位免除自己的法定责任、排除劳动者权利的；（三）违反法律、行政法规强制性规定的。',
+      },
+      {
+        code: `${L}第三十八条`,
+        quote: '用人单位有下列情形之一的，劳动者可以解除劳动合同：……（三）未依法为劳动者缴纳社会保险费的。',
+      },
+    ],
+    fix: '删除「自愿放弃」表述。若确为非全日制/劳务关系，也应单独购买意外伤害保险或雇主责任险，并在协议中写明保障范围。',
+    script:
+      '社保这块我想说明一下：社会保险是法定强制义务，写「自愿放弃」在法律上是无效的，公司仍然要补缴。如果因为用工形式确实无法缴纳职工社保，能否改为公司为我购买一份意外伤害保险，并把保障范围写进协议？这样我工作期间也有基本保障。',
+    evidence: ['协议中放弃社保条款原文', '工资条（是否含社保补贴）', '社保缴费记录（可线上查询）'],
+    claims: ['补缴社会保险（或赔偿未缴社保造成的损失）'],
+  },
+  {
+    id: 'injury_self_bear',
+    name: '工伤 / 意外伤害责任自负',
+    level: 'red',
+    category: '安全责任',
+    patterns: [
+      /(工伤|意外|人身伤害|安全事故)[^。；\n]{0,20}(自负|自行承担|与(公司|甲方|本单位)无关|概不负责|不承担|自己负责|自行负责)/,
+      /(安全|事故|伤害)[^。；\n]{0,10}(责任)[^。；\n]{0,10}(自负|自行承担|由(个人|本人)承担)/,
+      /(不(承担|负责))[^。；\n]{0,10}(工伤|意外|人身损害)/,
+    ],
+    explain:
+      '「工作中受伤公司概不负责」这类条款无效。用人单位免除自己法定责任、排除劳动者权利的条款自始无效；应当参加工伤保险而未参加的，职工发生工伤由用人单位按工伤保险待遇项目和标准支付费用。真实案例里，这类条款常见于外卖、快递、装修、搬运等兼职岗位。',
+    basis: [
+      {
+        code: `${L}第二十六条`,
+        quote: '下列劳动合同无效或者部分无效：……（二）用人单位免除自己的法定责任、排除劳动者权利的。',
+      },
+      {
+        code: `${INJ}第二条`,
+        quote: '中华人民共和国境内的企业、事业单位、社会团体……和有雇工的个体工商户应当依照本条例规定参加工伤保险，为本单位全部职工或者雇工缴纳工伤保险费。',
+      },
+      {
+        code: `${INJ}第六十二条第二款`,
+        quote: '依照本条例规定应当参加工伤保险而未参加工伤保险的用人单位职工发生工伤的，由该用人单位按照本条例规定的工伤保险待遇项目和标准支付费用。',
+      },
+    ],
+    fix: '删除免责条款，改为「公司依法承担用工期间的安全生产与伤害赔偿责任，并为乙方购买意外伤害保险」。',
+    script:
+      '关于「工作中受伤自行负责」这一条，我不能签。这类免除用人单位法定责任的条款在法律上是无效的，《工伤保险条例》也规定未参保单位发生工伤要按工伤保险待遇支付费用。我的建议是删除该免责表述，或者写明公司为我购买意外伤害保险并承担用工期间的安全责任。',
+    evidence: ['协议中免责条款原文', '排班/派单记录（证明受单位指挥）', '受伤现场照片、就医记录、同事证言'],
+    claims: ['确认工伤自负条款无效并支付工伤保险待遇'],
+  },
+  {
+    id: 'late_fine',
+    name: '迟到早退罚款 / 随意扣款',
+    level: 'high',
+    category: '扣款',
+    patterns: [
+      /(迟到|早退|旷工|请假|未打卡)[^。；\n]{0,20}(罚款|罚金|扣款|扣工资|扣除|罚\s*\d+)/,
+      /(迟到|早退)[^。；\n]{0,12}(\d+)\s*(元|块)[^。；\n]{0,6}(一次|\/次|每次)/,
+      /(罚款|罚金)[^。；\n]{0,10}(\d+)\s*元/,
+    ],
+    explain:
+      '用人单位对员工「罚款」的法规依据（《企业职工奖惩条例》）已于 2008 年废止，单位不再有对劳动者进行经济罚款的授权。工资属于劳动报酬，除代扣个税、社保个人部分、法院判决的抚养费赡养费等法定情形外不得克扣。因迟到给单位造成实际损失的，扣减也应有依据且每月不超过当月工资的 20%。',
+    basis: [
+      {
+        code: `${WAGE}第十五条`,
+        quote: '用人单位不得克扣劳动者工资。有下列情况之一的，用人单位可以代扣劳动者工资：（一）代扣代缴的个人所得税；（二）代扣代缴的应由劳动者个人负担的各项社会保险费用；（三）法院判决、裁定中要求代扣的抚养费、赡养费；（四）法律、法规规定可以从劳动者工资中扣除的其他费用。',
+      },
+      {
+        code: `${WAGE}第十六条`,
+        quote: '因劳动者本人原因给用人单位造成经济损失的……可从劳动者本人的工资中扣除。但每月扣除的部分不得超过劳动者当月工资的20%。',
+      },
+      {
+        code: '《企业职工奖惩条例》',
+        quote: '该条例已于 2008 年 1 月 15 日由国务院决定废止，用人单位对职工进行经济罚款的法规依据随之消失。',
+        confirm: true,
+      },
+    ],
+    fix: '把「罚款」改为「考勤扣减规则」：按未提供劳动的时间扣减对应工资（如迟到 30 分钟扣 0.5 小时工资），并写明上限，不设惩罚性罚款。',
+    script:
+      '迟到罚款这条想跟您商量下：《企业职工奖惩条例》2008 年已经废止，公司对员工做经济罚款目前没有法规依据；《工资支付暂行规定》第十五条也明确不得克扣工资。我理解公司要管考勤，能否改成「按未提供劳动的时间扣减对应工时工资」，比如迟到半小时扣半小时工资，这样既合理也合规。',
+    evidence: ['考勤记录 / 打卡截图', '工资条中被扣款项目', '协议或员工手册中的罚款条款'],
+    claims: ['支付被克扣的工资'],
+    claimKey: 'wage',
+  },
+  {
+    id: 'quit_deduct',
+    name: '离职 / 中途辞职扣工资',
+    level: 'high',
+    category: '扣款',
+    patterns: [
+      /(离职|辞职|中途离职|提前离职|未满[^。；\n]{0,8}(工期|一个月|1个月))[^。；\n]{0,25}(扣(除|发|工资)?|不予(发放|结算|支付)|不结算|不发放|违约金|扣除)/,
+      /(未做满|不满)[^。；\n]{0,10}(工期|一个月|1个月|3个月)[^。；\n]{0,15}(扣|不发|不予结算)/,
+    ],
+    explain:
+      '劳动者提前 30 日书面通知（试用期提前 3 日）即可解除合同，不需要单位批准；已提供劳动的工资必须结清，不得以「未做满工期」「突然离职」为由扣发。约定「离职扣一个月工资」既属于克扣工资，也可能构成变相限制择业自由。',
+    basis: [
+      {
+        code: `${L}第三十七条`,
+        quote: '劳动者提前三十日以书面形式通知用人单位，可以解除劳动合同。劳动者在试用期内提前三日通知用人单位，可以解除劳动合同。',
+      },
+      {
+        code: `${WAGE}第九条`,
+        quote: '劳动关系双方依法解除或终止劳动合同时，用人单位应在解除或终止劳动合同时一次付清劳动者工资。',
+      },
+      {
+        code: `${L}第二十五条`,
+        quote: '除本法第二十二条和第二十三条规定的情形外，用人单位不得与劳动者约定由劳动者承担违约金。',
+      },
+    ],
+    fix: '删除扣发条款，改为「乙方提前 X 日书面告知并完成交接，工资按实际出勤结清」。兼职场景建议约定 3–7 天告知期。',
+    script:
+      '离职扣工资这一条我没办法接受。《劳动合同法》第三十七条规定提前 30 日书面通知（试用期提前 3 日）就可以解除合同，工资应当按实际出勤结清，《工资支付暂行规定》第九条也要求解除时一次付清。我可以承诺提前【X】天告知并做好交接，但已工作的工资需要正常结算，麻烦把这条改一下。',
+    evidence: ['辞职通知（书面/聊天记录）', '考勤与工时记录', '工资条、银行流水', '协议中扣发条款原文'],
+    claims: ['支付被扣发的工资'],
+    claimKey: 'wage',
+  },
+  {
+    id: 'non_compete',
+    name: '竞业限制条款滥用',
+    level: 'high',
+    category: '择业自由',
+    patterns: [
+      /(竞业限制|竞业禁止|竞业协议)/,
+      /(不得|禁止)[^。；\n]{0,10}(从事|任职于|入职)[^。；\n]{0,12}(同类|同行业|竞争|相同业务|相关行业)/,
+      /(离职|辞职|解除)[^。；\n]{0,12}(后|之后)[^。；\n]{0,20}(不得|禁止|不能)[^。；\n]{0,15}(从事|任职|入职|同业|同行)/,
+    ],
+    explain:
+      '竞业限制只适用于高级管理人员、高级技术人员和其他负有保密义务的人员，期限最长 2 年，且单位须在限制期内按月支付经济补偿。让普通兼职学生签「离职后 2 年内不得从事同行业、且不给补偿」的条款，既缺乏适用基础，也很可能因排除你的择业自由而难以执行。',
+    basis: [
+      {
+        code: `${L}第二十四条`,
+        quote: '竞业限制的人员限于用人单位的高级管理人员、高级技术人员和其他负有保密义务的人员。……竞业限制期限，不得超过二年。',
+      },
+      {
+        code: `${L}第二十三条第二款`,
+        quote: '对负有保密义务的劳动者，用人单位可以在劳动合同或者保密协议中与劳动者约定竞业限制条款，并约定在解除或者终止劳动合同后，在竞业限制期限内按月给予劳动者经济补偿。',
+      },
+    ],
+    fix: '删除或限缩：明确适用范围（仅限接触核心商业秘密的岗位）、期限（建议 3–6 个月）、地域范围，并写明按月支付的经济补偿标准（不低于当地规定）。',
+    script:
+      '竞业限制这条我需要确认两点：一是《劳动合同法》第二十四条规定竞业限制只适用于高管、高技和负有保密义务的人员，我的岗位是否属于这个范围？二是第二十三条要求竞业限制期间按月支付经济补偿。如果这两点无法满足，建议把竞业限制条款删除，我仍可以签保密条款，承诺不泄露工作中接触的资料。',
+    evidence: ['竞业限制条款原文', '岗位说明 / 工作内容记录', '是否支付补偿的工资流水'],
+    claims: ['确认竞业限制条款无效（或支付竞业限制经济补偿）'],
+  },
+  {
+    id: 'portrait_forever',
+    name: '肖像权永久 / 无偿授权',
+    level: 'high',
+    category: '人身权利',
+    patterns: [
+      /(肖像(权)?)[^。；\n]{0,35}(永久|无偿|不限|全球|任何(形式|用途|渠道)|任意使用|不可撤销|免费)/,
+      /(永久|无偿|不可撤销)[^。；\n]{0,15}(使用|授权|许可)[^。；\n]{0,12}(肖像|照片|影像|视频|形象)/,
+      /(照片|形象|肖像)[^。；\n]{0,20}(永久|无偿)[^。；\n]{0,10}(使用|授权|归(公司|甲方))/,
+    ],
+    explain:
+      '兼职常涉及出镜拍摄、直播、宣传素材。「永久、无偿、全球、任何用途」的肖像授权，意味着离职后你的照片/视频仍可被无限期商用，甚至用于你不同意的场景。肖像许可使用应当有明确期限、范围和用途，未约定期限的，任何一方可以随时解除。',
+    basis: [
+      {
+        code: `${CIV}第一千零一十九条`,
+        quote: '未经肖像权人同意，不得制作、使用、公开肖像权人的肖像，但是法律另有规定的除外。',
+      },
+      {
+        code: `${CIV}第一千零二十二条`,
+        quote: '当事人对肖像许可使用期限没有约定或者约定不明确的，任何一方当事人可以随时解除肖像许可使用合同，但是应当在合理期限之前通知对方。',
+      },
+    ],
+    fix: '授权限定为「任职期间、为公司业务宣传目的、在指定平台使用」，期限建议 1 年以内，并约定离职后停止使用或删除。',
+    script:
+      '肖像授权这块希望能收紧一些：现在的表述是「永久、无偿、任何形式使用」，范围太宽了。我可以同意在任职期间、为公司宣传目的使用我的照片和视频，但建议写明使用期限（比如合作期结束后 6 个月内）、使用平台范围，并且离职后不再新增使用。这样我这边比较放心。',
+    evidence: ['肖像授权条款原文', '拍摄素材、发布链接截图', '沟通记录'],
+    claims: ['确认肖像权授权条款无效（或限制使用范围）'],
+  },
+  {
+    id: 'ip_forever',
+    name: '作品版权 / 成果永久无偿归属公司',
+    level: 'high',
+    category: '知识产权',
+    patterns: [
+      /(作品|成果|著作权|版权|知识产权|创意|文案|设计|代码|素材)[^。；\n]{0,30}(永久|无偿|全部|自动|一律)[^。；\n]{0,15}(归|属于|归属)[^。；\n]{0,12}(公司|甲方|单位|雇主)/,
+      /(著作权|版权|知识产权)[^。；\n]{0,25}(归(公司|甲方|单位)所有|无偿转让|永久转让)/,
+      /(全部|一切)[^。；\n]{0,8}(知识产权|著作权|版权)[^。；\n]{0,10}(归|属于)/,
+    ],
+    explain:
+      '兼职做设计、写稿、剪视频、写代码时，这条决定你的作品归谁。职务作品原则上著作权归作者，单位在业务范围内优先使用；委托创作则依约定，没有约定时著作权属于受托人（你）。约定「永久无偿归公司」并非绝对无效，但会让你无法把作品放进作品集、也无法二次使用，务必看清范围。',
+    basis: [
+      {
+        code: `${COPY}第十八条`,
+        quote: '自然人为完成法人或者非法人组织工作任务所创作的作品是职务作品，著作权由作者享有，但法人或者非法人组织有权在其业务范围内优先使用。',
+      },
+      {
+        code: `${COPY}第十九条`,
+        quote: '受委托创作的作品，著作权的归属由委托人和受托人通过合同约定。合同未作明确约定或者没有订立合同的，著作权属于受托人。',
+      },
+    ],
+    fix: '区分「项目交付成果」与「个人作品」：仅就本次委托交付的成果约定归属，明确署名权与作品集展示权，个人既有作品与通用组件不纳入。',
+    script:
+      '版权归属这条我想细化一下：我可以同意本次项目交付的成果由公司使用，但希望写明两点——一是署名权和作品集展示权归我，二是交付前我已有的素材、模板、通用代码不在此次转让范围内。《著作权法》第十九条也允许双方就委托作品归属自行约定，写清楚对双方都更稳妥。',
+    evidence: ['版权归属条款原文', '交付记录、源文件、沟通记录'],
+    claims: ['确认作品著作权归属（或限制转让范围）'],
+  },
+  {
+    id: 'auto_renew',
+    name: '到期自动续约 / 自动延期',
+    level: 'notice',
+    category: '期限',
+    patterns: [
+      /(自动续(约|签|期|订)|期满[^。；\n]{0,8}自动(续|延)|到期[^。；\n]{0,8}自动(续|延)|视为(同意)?续(约|签|期))/,
+    ],
+    explain:
+      '「到期未提出异议即自动续约 X 个月」属于加重你一方义务的格式条款，容易在你已经不想继续时把你绑住，也可能与竞业/违约金条款联动。签约时应明确告知方式与异议渠道。',
+    basis: [
+      {
+        code: `${CIV}第四百九十六条`,
+        quote: '采用格式条款订立合同的，提供格式条款的一方应当遵循公平原则确定当事人之间的权利和义务，并采取合理的方式提示对方注意免除或者减轻其责任等与对方有重大利害关系的条款……未履行提示或者说明义务的，对方可以主张该条款不成为合同的内容。',
+      },
+      {
+        code: `${L}第十七条`,
+        quote: '劳动合同应当具备以下条款：……（三）劳动合同期限。',
+      },
+    ],
+    fix: '改为「到期自动终止，续约需双方书面确认」；若保留自动续约，写明提前多少天、以何种方式提出异议。',
+    script:
+      '自动续约这条能不能改成「到期自动终止，续约需双方书面确认」？现在的写法是我没注意到就会被动续期，对我风险比较大。如果公司希望保留自动续约，至少写明提前 15 天以书面或微信方式告知即可不续约，这样双方都好操作。',
+    evidence: ['自动续约条款原文', '日历提醒 / 通知记录'],
+    claims: ['确认自动续约条款不成为合同内容'],
+  },
+  {
+    id: 'oral_promise',
+    name: '关键承诺只停留在口头 / 表述含糊',
+    level: 'notice',
+    category: '合同形式',
+    patterns: [
+      /(口头(承诺|答应|说明|告知|约定)|以(公司|甲方|单位)通知为准|另行通知|后续(再)?(确认|沟通|协商)|具体以[^。；\n]{0,10}为准)/,
+      /(承诺)[^。；\n]{0,15}(以后|之后|后续|转正后|看表现)/,
+    ],
+    explain:
+      '「转正后涨到 X 元」「做满一个月有补贴」「具体以公司通知为准」，这些口头承诺一旦没写进协议，发生争议时几乎无法证明。争议解决中，书面文本的证明力远高于聊天记录，聊天记录又远高于口头陈述。',
+    basis: [
+      {
+        code: `${L}第十七条`,
+        quote: '劳动合同应当具备以下条款：……（四）工作内容和工作地点；（五）工作时间和休息休假；（六）劳动报酬。',
+      },
+      {
+        code: `${L}第三条`,
+        quote: '订立劳动合同，应当遵循合法、公平、平等自愿、协商一致、诚实信用的原则。依法订立的劳动合同具有约束力，用人单位与劳动者应当履行劳动合同约定的义务。',
+      },
+    ],
+    fix: '把口头承诺逐条落成书面条款（金额、时间、条件），或在签约前用微信文字确认「你刚才说的 X 是否写进合同」，保留对方确认记录。',
+    script:
+      '刚才沟通里提到的【转正后薪资 / 补贴 / 工作时间】这些，能不能直接写进协议里？我这边习惯以书面为准，避免以后双方理解不一致。如果暂时不能写进正文，能否在补充条款或微信里用文字确认一下，我截图留存。',
+    evidence: ['招聘信息 / offer 截图', '微信、邮件中对方承诺的记录', '录音（合法取得）'],
+    claims: ['按承诺内容支付劳动报酬'],
+  },
+  {
+    id: 'agency_fee',
+    name: '中介费 / 抽成不透明',
+    level: 'high',
+    category: '乱收费',
+    patterns: [
+      /(缴纳|交纳|收取|支付|交)[^。；\n]{0,10}(中介费|介绍费|信息费|服务费|管理费|报名费)/,
+      /(中介费|介绍费|信息费|服务费|管理费|平台服务费|报名费|押金管理费)[^。；\n]{0,20}(收取|缴纳|交纳|扣除|自理|不退|按[^。；\n]{0,6}%)/,
+      /(抽成|佣金|提成)[^。；\n]{0,20}(%|％|比例|不透明|由(公司|甲方)决定|另行确定)/,
+      /(从工资中?扣除)[^。；\n]{0,12}(管理费|服务费|中介费)/,
+    ],
+    explain:
+      '通过中介或劳务派遣找兼职时，「先交 300 元服务费」「工资抽成 20% 但不告诉你算法」是高频坑。职业中介向劳动者收取押金、以虚假信息骗收费用的行为是被禁止的；抽成比例、计算基数必须在签约前明确写清。',
+    basis: [
+      {
+        code: `${L}第九条`,
+        quote: '用人单位招用劳动者，不得要求劳动者提供担保或者以其他名义向劳动者收取财物。',
+      },
+      {
+        code: '《人力资源市场暂行条例》关于经营性人力资源服务机构收费公示与禁止欺诈的规定',
+        quote: '经营性人力资源服务机构从事职业中介活动，应当明示服务项目、收费标准，不得以欺诈、暴力、胁迫等方式进行职业中介活动。',
+        confirm: true,
+      },
+    ],
+    fix: '要求书面写明：服务费金额与退还条件、抽成比例与计算基数（按小时工资还是总包）、结算周期；拒绝任何「先交钱再安排工作」。',
+    script:
+      '关于中介费/抽成，我需要在签约前看到明确数字：一是服务费具体金额、什么情况下退；二是抽成比例和计算基数（按我的小时工资算还是按项目总价算）；三是结算周期。现在协议里只写「按公司规定」，我没法判断实际到手多少。另外，《劳动合同法》第九条禁止向劳动者收取财物，希望费用安排能写清楚、可核对。',
+    evidence: ['中介服务协议、收费收据', '招聘信息与实际岗位不符的截图', '工资结算单与实际到手金额对比'],
+    claims: ['返还中介服务费 / 支付抽成差额'],
+    claimKey: 'agency',
+  },
+  {
+    id: 'forced_overtime',
+    name: '强制加班且无加班费',
+    level: 'red',
+    category: '工时',
+    patterns: [
+      /(加班)[^。；\n]{0,25}(无加班费|不另计|无额外|不含加班费|不计加班|不支付|无补休|没有加班费|自愿|必须|无条件|服从)/,
+      /(无条件|必须|强制|一律|应当)[^。；\n]{0,15}(加班|延长工作时间|服从排班)/,
+      /(单休|月休\s*[1-4]\s*天|每周工作\s*[6-7]\s*天|996|大小周)/,
+      /(加班费)[^。；\n]{0,12}(已包含|包含在工资内|不再另付|不再支付)/,
+    ],
+    explain:
+      '用人单位不得强迫或变相强迫加班，安排加班应支付加班费：工作日延时不低于 150%，休息日又不能补休的不低于 200%，法定节假日不低于 300%。「加班费已包含在工资内」「必须无条件服从加班」的约定不能免除支付义务。兼职按小时计酬的，超出约定工时部分同样应有对价。',
+    basis: [
+      {
+        code: `${L}第三十一条`,
+        quote: '用人单位应当严格执行劳动定额标准，不得强迫或者变相强迫劳动者加班。用人单位安排加班的，应当按照国家有关规定向劳动者支付加班费。',
+      },
+      {
+        code: `${LL}第四十四条`,
+        quote: '安排劳动者延长工作时间的，支付不低于工资的百分之一百五十的工资报酬；休息日安排劳动者工作又不能安排补休的，支付不低于工资的百分之二百的工资报酬；法定休假日安排劳动者工作的，支付不低于工资的百分之三百的工资报酬。',
+      },
+      {
+        code: `${LL}第四十一条`,
+        quote: '用人单位由于生产经营需要，经与工会和劳动者协商后可以延长工作时间，一般每日不得超过一小时；因特殊原因需要延长工作时间的，在保障劳动者身体健康的条件下延长工作时间每日不得超过三小时，但是每月不得超过三十六小时。',
+      },
+    ],
+    fix: '写明工时安排与加班审批流程、加班费计算标准；明确「加班需双方确认」，拒绝「无条件服从」表述。',
+    script:
+      '加班这块想明确两点：一是我可以配合高峰期加班，但需要按《劳动法》第四十四条的标准支付加班费（平时 150%、休息日 200%、法定节假日 300%）；二是「必须无条件服从加班」这种表述我没办法接受，建议改成「加班由双方提前确认」。如果加班费已经包含在工资里，也请写清包含的时长上限。',
+    evidence: ['排班表 / 打卡记录 / 工作群派单', '加班期间的工作成果与时间戳', '工资条（是否有加班费项目）'],
+    claims: ['支付加班费'],
+  },
+  {
+    id: 'deposit_refund_harsh',
+    name: '押金退还条件苛刻',
+    level: 'high',
+    category: '乱收费',
+    patterns: [
+      /(押金|保证金)[^。；\n]{0,30}(不予退还|不退还|概不退还|一律不退|扣除|满[^。；\n]{0,8}(才|方可)退|提前[^。；\n]{0,8}不退)/,
+      /(退还)[^。；\n]{0,20}(押金|保证金)[^。；\n]{0,20}(满|需|须)[^。；\n]{0,10}(个月|工期)/,
+    ],
+    explain:
+      '押金本就不该收，退还条件再设成「做满 3 个月才退」「提前离职不退」，等于用你的钱锁住你的退出自由。此类条款既属变相收费，也常被认定为不合理加重你一方责任。',
+    basis: [
+      {
+        code: `${L}第九条`,
+        quote: '用人单位招用劳动者，不得要求劳动者提供担保或者以其他名义向劳动者收取财物。',
+      },
+      {
+        code: `${WAGE}第十五条`,
+        quote: '用人单位不得克扣劳动者工资。',
+      },
+      {
+        code: `${CIV}第四百九十七条`,
+        quote: '有下列情形之一的，该格式条款无效：……（二）提供格式条款一方不合理地免除或者减轻其责任、加重对方责任、限制对方主要权利。',
+      },
+    ],
+    fix: '押金条款整体删除最稳妥；若已缴纳，要求出具收据并写明「无论在职时长，离职当日全额退还」。',
+    script:
+      '押金退还条件这条我想改一下：如果确实收了押金，退还就不应该和「做满多久」绑定。我的建议是写明「离职当日核对物品无误后全额退还」，或者直接取消押金。押金本身按《劳动合同法》第九条是不允许收的，这一条留着我心里没底。',
+    evidence: ['押金收据 / 转账记录', '协议中退还条件原文', '离职沟通记录'],
+    claims: ['返还押金（保证金）'],
+    claimKey: 'deposit',
+  },
+  {
+    id: 'penalty_too_high',
+    name: '违约金 / 赔偿责任过高',
+    level: 'high',
+    category: '违约责任',
+    patterns: [
+      /(违约金)[^。；\n]{0,30}(\d+%|\d+\s*倍|\d+\s*万元|全额|双倍|三倍|\d{4,}\s*元)/,
+      /(赔偿)[^。；\n]{0,20}(全部损失|一切损失|三倍|双倍|全额赔偿|无限)/,
+      /(承担)[^。；\n]{0,15}(全部|一切)[^。；\n]{0,10}(损失|责任)/,
+    ],
+    explain:
+      '除「专项培训服务期」和「竞业限制」两种法定情形外，用人单位不得与劳动者约定由劳动者承担违约金。约定「赔 3 倍工资」「赔偿一切损失」的条款往往无法全额执行；即便按实际损失赔偿，扣款每月也不得超过当月工资的 20%。',
+    basis: [
+      {
+        code: `${L}第二十五条`,
+        quote: '除本法第二十二条和第二十三条规定的情形外，用人单位不得与劳动者约定由劳动者承担违约金。',
+      },
+      {
+        code: `${CIV}第五百八十五条`,
+        quote: '约定的违约金过分高于造成的损失的，人民法院或者仲裁机构可以根据当事人的请求予以适当减少。',
+      },
+      {
+        code: `${WAGE}第十六条`,
+        quote: '经济损失的赔偿，可从劳动者本人的工资中扣除。但每月扣除的部分不得超过劳动者当月工资的20%。',
+      },
+    ],
+    fix: '删除概括性违约金条款，改为「因故意或重大过失造成实际损失的，按实际损失赔偿，每月扣减不超过当月工资 20%」。',
+    script:
+      '违约金这条我想调整一下。《劳动合同法》第二十五条规定，除了专项培训服务期和竞业限制，用人单位不能约定由劳动者承担违约金；现在的条款是「【X 倍/全额】赔偿」，标准偏高。建议改为「因故意或重大过失造成实际损失的，按实际损失赔偿，且每月扣减不超过当月工资的 20%」，这样更符合规定。',
+    evidence: ['违约金条款原文', '实际损失凭证（如对方主张）', '工资条扣款记录'],
+    claims: ['确认违约金条款无效'],
+  },
+  {
+    id: 'unilateral_transfer',
+    name: '单方调岗 / 调薪 / 变更工作地点',
+    level: 'high',
+    category: '变更权',
+    patterns: [
+      /(公司|甲方|单位|用人单位)[^。；\n]{0,15}(有权|可以|可|保留)[^。；\n]{0,18}(调整|变更|调岗|调薪|调整岗位|调整工资|变更工作地点)/,
+      /(无条件|必须|应当)[^。；\n]{0,10}(服从|接受)[^。；\n]{0,12}(调岗|调薪|岗位调整|工作地点|安排)/,
+      /(根据(公司|经营)需要)[^。；\n]{0,15}(调整|安排)[^。；\n]{0,10}(岗位|工资|工作地点)/,
+    ],
+    explain:
+      '变更劳动合同内容应当协商一致并采用书面形式。「公司有权根据经营需要随时调整岗位和薪资」把变更权完全交给单位，可能出现「调岗降薪逼你自己走」的情形。工作地点、岗位、薪资是合同核心条款，变动应经你同意。',
+    basis: [
+      {
+        code: `${L}第三十五条`,
+        quote: '用人单位与劳动者协商一致，可以变更劳动合同约定的内容。变更劳动合同，应当采用书面形式。',
+      },
+      {
+        code: `${L}第十七条`,
+        quote: '劳动合同应当具备以下条款：……（四）工作内容和工作地点；（六）劳动报酬。',
+      },
+    ],
+    fix: '改为「变更岗位、薪资、工作地点须双方协商一致并书面确认」；如接受合理调岗，限定范围（同城内、薪资不降低）。',
+    script:
+      '调岗调薪这条我希望能改成双方协商一致。《劳动合同法》第三十五条规定变更合同内容需要协商一致并采用书面形式，现在的「公司有权随时调整」等于把决定权全给了一方。我可以接受「因经营需要在同城内、薪资不降低的前提下协商调整」，但需要我书面同意。',
+    evidence: ['调岗调薪条款原文', '调岗通知、工资变动记录', '原岗位说明书'],
+    claims: ['恢复原岗位及工资标准（或支付工资差额）'],
+  },
+  {
+    id: 'long_notice',
+    name: '离职需提前超长时间通知',
+    level: 'notice',
+    category: '期限',
+    patterns: [],
+    check: 'notice',
+    explain:
+      '劳动者解除劳动合同只需提前 30 日书面通知（试用期内 3 日），无需单位批准。约定「提前 2 个月/3 个月申请」「需部门批准后方可离职」，超出法定期限的部分对劳动者没有约束力；单位也不能以此为由扣发工资。',
+    basis: [
+      {
+        code: `${L}第三十七条`,
+        quote: '劳动者提前三十日以书面形式通知用人单位，可以解除劳动合同。劳动者在试用期内提前三日通知用人单位，可以解除劳动合同。',
+      },
+      {
+        code: `${WAGE}第九条`,
+        quote: '劳动关系双方依法解除或终止劳动合同时，用人单位应在解除或终止劳动合同时一次付清劳动者工资。',
+      },
+    ],
+    fix: '改为「提前 30 日书面通知（试用期 3 日）」，兼职可约定更短的 3–7 日告知期。',
+    script:
+      '离职通知期这条想按法律规定来：《劳动合同法》第三十七条规定提前 30 日书面通知即可解除，试用期为 3 日。协议里写「提前【X】个月申请」，超出法定期限的部分对我没有约束力。我可以承诺提前 30 天告知并配合交接，但希望条款改成符合规定的表述。',
+    evidence: ['通知期条款原文', '辞职申请与提交时间记录'],
+    claims: ['确认超长通知期条款无效'],
+  },
+  {
+    id: 'wage_withhold',
+    name: '扣押工资作保证金 / 压工资',
+    level: 'red',
+    category: '扣款',
+    patterns: [
+      /(工资|薪酬|薪资|报酬)[^。；\n]{0,20}(作为|充当|抵作|转为|扣押|预留|留存|抵押)[^。；\n]{0,12}(保证金|押金|担保)/,
+      /(扣押|压|扣留|暂扣|拖欠)[^。；\n]{0,10}(一个月|1个月|半月|两个月)工资/,
+      /(次月|下月|第二个月)[^。；\n]{0,12}(发放|支付|结算)[^。；\n]{0,10}(上月|当月|第一个月)工资/,
+    ],
+    explain:
+      '「第一个月工资先压着，离职时一起给」是最危险的信号之一：一旦公司拖欠或跑路，你手上没有任何筹码。工资应按约定日期足额支付，不得以任何名义扣押作保证金；解除或终止时应当一次付清。',
+    basis: [
+      {
+        code: `${LL}第五十条`,
+        quote: '工资应当以货币形式按月支付给劳动者本人。不得克扣或者无故拖欠劳动者的工资。',
+      },
+      {
+        code: `${WAGE}第十五条`,
+        quote: '用人单位不得克扣劳动者工资。',
+      },
+      {
+        code: `${WAGE}第九条`,
+        quote: '劳动关系双方依法解除或终止劳动合同时，用人单位应在解除或终止劳动合同时一次付清劳动者工资。',
+      },
+    ],
+    fix: '约定明确发薪日（如每月 10 日发放上月工资），写明「不以任何形式扣押、预留工资作为保证金」。',
+    script:
+      '工资结算方式想确认清楚：我理解发薪日可以定在次月，但「第一个月工资压着不发」这种安排我没办法接受，相当于用我的工资做保证金。《劳动法》第五十条和《工资支付暂行规定》第十五条都明确不得克扣或无故拖欠工资。建议写明每月【10】日前发放上月工资，离职时一次结清。',
+    evidence: ['协议中扣押工资的条款原文', '工资条、银行流水（显示实发金额）', '催讨工资的聊天记录'],
+    claims: ['支付被扣押（拖欠）的工资'],
+    claimKey: 'wage',
+  },
+];
+
+module.exports = { RULES };
+
+};
+
+/* ---- src/engine.js ---- */
+defs["./engine"] = function (module, exports, require) {
+/**
+ * 规则匹配引擎
+ * - 只做确定性的关键词 / 正则匹配，不依赖任何模型或外部 API；
+ * - 输出命中位置（字符偏移），前端据此在原文中高亮；
+ * - 输入文本仅在本进程内存中处理，不写磁盘、不写日志。
+ */
+
+const { RULES } = require('./rules');
+
+const LEVEL_META = {
+  red: { label: '红线', weight: 12, desc: '涉嫌违反法律强制性规定，建议直接拒绝或要求删除' },
+  high: { label: '高风险', weight: 6, desc: '明显不利条款，建议谈判修改后再签' },
+  notice: { label: '注意', weight: 2, desc: '表述含糊或存在隐患，建议补充明确' },
+};
+
+const CN_NUM = {
+  一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5,
+  六: 6, 七: 7, 八: 8, 九: 9, 十: 10,
+};
+
+function toInt(raw) {
+  if (!raw) return NaN;
+  const s = String(raw).trim();
+  if (/^\d+$/.test(s)) return parseInt(s, 10);
+  if (s.length === 1 && CN_NUM[s]) return CN_NUM[s];
+  // 十一 ~ 九十九
+  const m = s.match(/^([一二两三四五六七八九])?十([一二三四五六七八九])?$/);
+  if (m) {
+    const tens = m[1] ? CN_NUM[m[1]] : 1;
+    const ones = m[2] ? CN_NUM[m[2]] : 0;
+    return tens * 10 + ones;
+  }
+  return NaN;
+}
+
+/** 把命中位置扩展到整句，并返回裁剪后的精确偏移 */
+function expandToSentence(text, start, end, maxLen = 160) {
+  let s = start;
+  while (s > 0 && !/[。；！？\n]/.test(text[s - 1])) s -= 1;
+  let e = end;
+  while (e < text.length && !/[。；！？\n]/.test(text[e])) e += 1;
+  if (e < text.length && /[。；！？]/.test(text[e])) e += 1;
+
+  if (e - s > maxLen) {
+    // 过长时以命中点为中心截取
+    const pad = Math.floor((maxLen - (end - start)) / 2);
+    s = Math.max(s, start - Math.max(pad, 0));
+    e = Math.min(e, end + Math.max(pad, 0));
+  }
+
+  const raw = text.slice(s, e);
+  const lead = raw.length - raw.trimStart().length;
+  const trail = raw.length - raw.trimEnd().length;
+  return { start: s + lead, end: e - trail, text: raw.trim() };
+}
+
+/** 在一段文本上跑单条规则的普通正则 */
+function matchPatterns(text, patterns, limit = 3) {
+  const hits = [];
+  for (const pattern of patterns) {
+    const re = new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`);
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      if (!m[0]) { re.lastIndex += 1; continue; }
+      const start = m.index;
+      const end = m.index + m[0].length;
+      if (hits.some((h) => start < h.end && end > h.start)) continue;
+      hits.push({ start, end });
+      if (hits.length >= limit) break;
+    }
+    if (hits.length >= limit) break;
+  }
+  return hits.sort((a, b) => a.start - b.start);
+}
+
+/** 试用期是否超长 */
+function checkProbation(text) {
+  const keywordRe = /(试用期|试岗期|试工期|见习期|考察期)/g;
+  const hits = [];
+  let k;
+  while ((k = keywordRe.exec(text)) !== null) {
+    // 在关键词前后各取一段窗口，找最接近的「N 个月」
+    const winStart = Math.max(0, k.index - 18);
+    const winEnd = Math.min(text.length, k.index + k[0].length + 26);
+    const win = text.slice(winStart, winEnd);
+    const numRe = /([0-9]{1,2}|[一二两三四五六七八九十]{1,3})\s*个?月/g;
+    let best = null;
+    let nm;
+    while ((nm = numRe.exec(win)) !== null) {
+      const absStart = winStart + nm.index;
+      const dist = Math.abs(absStart - k.index);
+      if (!best || dist < best.dist) best = { dist, months: toInt(nm[1]), start: absStart, end: absStart + nm[0].length };
+    }
+    if (!best || !Number.isFinite(best.months)) continue;
+    const months = best.months;
+
+    let termMonths = NaN;
+    // 优先按起止日期推算期限
+    const range = text.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})?\s*日?\s*(?:至|到|—|－|-|~|～)\s*(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})?/);
+    if (range) {
+      const a = new Date(Number(range[1]), Number(range[2]) - 1, Number(range[3] || 1));
+      const b = new Date(Number(range[4]), Number(range[5]) - 1, Number(range[6] || 1));
+      const diff = (b - a) / (1000 * 60 * 60 * 24 * 30.44);
+      if (diff > 0) termMonths = Math.max(1, Math.round(diff));
+    }
+    // 再按「期限为 N 年 / N 个月」识别（避免把年份数字误当期限）
+    if (!Number.isFinite(termMonths)) {
+      const term = text.match(/(?:合同期限|协议期限|合同期|协议期|期限|有效期)[^。；\n\d]{0,4}([0-9]{1,2}|[一二两三四五六七八九十]{1,3})\s*(年|个月|月)/);
+      if (term) {
+        const n = toInt(term[1]);
+        if (Number.isFinite(n)) termMonths = term[2] === '年' ? n * 12 : n;
+      }
+    }
+
+    let allowed = 6; // 无法判断合同期限时，只用 6 个月硬上限兜底
+    let detail;
+    if (Number.isFinite(termMonths)) {
+      if (termMonths < 3) allowed = 0;
+      else if (termMonths < 12) allowed = 1;
+      else if (termMonths < 36) allowed = 2;
+      else allowed = 6;
+      detail = `协议期限约 ${termMonths} 个月，法定试用期上限 ${allowed} 个月，实际约定 ${months} 个月。`;
+    } else {
+      detail = `未识别到明确的合同期限，按法定最长 6 个月上限判断，实际约定 ${months} 个月。`;
+    }
+
+    if (months > allowed) {
+      hits.push({ start: Math.min(k.index, best.start), end: Math.max(k.index + k[0].length, best.end), detail });
+    }
+    if (hits.length >= 2) break;
+  }
+  return hits;
+}
+
+/** 离职通知期是否超过 30 日 */
+function checkNotice(text) {
+  const hits = [];
+  const re = /提前[^。；\n]{0,12}?([0-9]{1,3}|[一二两三四五六七八九十]{1,3})\s*(个月|月|天|日)/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const n = toInt(m[1]);
+    if (!Number.isFinite(n)) continue;
+    const days = /月/.test(m[2]) ? n * 30 : n;
+    const sent = expandToSentence(text, m.index, m.index + m[0].length, 120).text;
+    if (!/(离职|辞职|解除|离任|退出|终止)/.test(sent)) continue;
+    if (days <= 30) continue;
+    hits.push({
+      start: m.index,
+      end: m.index + m[0].length,
+      detail: `约定提前 ${m[1]}${m[2]}（约 ${days} 天），超过《劳动合同法》第三十七条规定的 30 日上限。`,
+    });
+    if (hits.length >= 2) break;
+  }
+  return hits;
+}
+
+const CUSTOM_CHECKS = {
+  probation: checkProbation,
+  notice: checkNotice,
+};
+
+/** 分析主入口 */
+function analyze(text, options = {}) {
+  const source = String(text || '').replace(/\r\n?/g, '\n').slice(0, 60000);
+  const findings = [];
+
+  for (const rule of RULES) {
+    const rawHits = rule.check
+      ? CUSTOM_CHECKS[rule.check](source)
+      : matchPatterns(source, rule.patterns);
+
+    if (!rawHits.length) continue;
+
+    const snippets = rawHits.slice(0, 3).map((h) => {
+      const s = expandToSentence(source, h.start, h.end);
+      const hitStart = Math.max(0, Math.min(s.text.length, h.start - s.start));
+      const hitEnd = Math.max(hitStart, Math.min(s.text.length, h.end - s.start));
+      return { start: s.start, end: s.end, text: s.text, hit: { start: hitStart, end: hitEnd }, detail: h.detail || '' };
+    });
+
+    findings.push({
+      id: rule.id,
+      name: rule.name,
+      level: rule.level,
+      levelLabel: LEVEL_META[rule.level].label,
+      category: rule.category,
+      position: snippets[0].start,
+      snippets,
+      explain: rule.explain,
+      basis: rule.basis || [],
+      fix: rule.fix,
+      script: rule.script,
+      evidence: rule.evidence || [],
+      claims: rule.claims || [],
+      claimKey: rule.claimKey || '',
+    });
+  }
+
+  // 排序：等级优先，其次按原文位置
+  const levelOrder = { red: 0, high: 1, notice: 2 };
+  findings.sort((a, b) => levelOrder[a.level] - levelOrder[b.level] || a.position - b.position);
+
+  const counts = { red: 0, high: 0, notice: 0 };
+  findings.forEach((f) => { counts[f.level] += 1; });
+
+  const penalty = findings.reduce((sum, f) => sum + LEVEL_META[f.level].weight, 0);
+  const score = Math.max(0, 100 - penalty);
+  const grade = gradeOf(score, counts);
+
+  const highlights = [];
+  findings.forEach((f) => {
+    f.snippets.forEach((s) => {
+      highlights.push({ start: s.start, end: s.end, level: f.level, ruleId: f.id });
+    });
+  });
+  highlights.sort((a, b) => a.start - b.start || b.end - a.end);
+
+  return {
+    ok: true,
+    meta: {
+      id: reportId(source),
+      createdAt: new Date().toISOString(),
+      chars: source.length,
+      score,
+      grade: grade.name,
+      gradeKey: grade.key,
+      levelOrder,
+      counts,
+      total: findings.length,
+      rulesetSize: RULES.length,
+      ruleCoverage: Math.round((findings.length / RULES.length) * 100),
+    },
+    highlights,
+    findings,
+    notes: options.notes || defaultNotes(),
+  };
+}
+
+function gradeOf(score, counts) {
+  if (counts.red >= 3) return { key: 'critical', name: '高危' };
+  if (score >= 85) return { key: 'good', name: '基本健康' };
+  if (score >= 70) return { key: 'watch', name: '存在隐患' };
+  if (score >= 50) return { key: 'risky', name: '风险较高' };
+  return { key: 'critical', name: '高危' };
+}
+
+function reportId(source) {
+  // 仅用于报告编号展示，不做存储
+  let h = 0;
+  for (let i = 0; i < source.length; i += 1) {
+    h = (h * 31 + source.charCodeAt(i)) % 2176782336;
+  }
+  return `CT-${h.toString(36).toUpperCase().padStart(6, '0').slice(-6)}`;
+}
+
+function defaultNotes() {
+  return [
+    '本报告由本地规则引擎生成（25 条规则），不上传、不保存你的合同文本，关闭页面即清除。',
+    '大学生兼职、勤工助学在多数情形下不认定为劳动关系（劳部发〔1995〕309 号第 12 条），报告中的劳动法条文按「参照适用」理解；实习协议可同时参照《职业学校学生实习管理规定》。',
+    '规则匹配可能存在漏判或误判，标注「需人工确认」的条文号请以官方发布文本为准。本报告不构成法律意见，重大金额或人身伤害纠纷建议咨询当地法律援助中心（12348）。',
+  ];
+}
+
+module.exports = { analyze, LEVEL_META, expandToSentence, toInt, RULES };
+
+};
+
+/* ---- src/dispute.js ---- */
+defs["./dispute"] = function (module, exports, require) {
+/**
+ * 纠纷模式：证据清单 + 投诉渠道 + 仲裁申请书模板
+ * 全部在内存中拼装，不落盘。
+ */
+
+const BASE_EVIDENCE = [
+  {
+    group: '一、身份与用工关系',
+    items: [
+      '本人身份证正反面照片、学生证照片',
+      '招聘信息、offer、录用通知截图（含岗位名称、薪资、工时承诺）',
+      '工作群聊截图（能显示群名、公司/负责人身份）',
+      '工牌、工服、排班表、考勤打卡记录、门禁记录',
+      '工作成果（文档、订单、拍摄素材等，带创建时间）',
+    ],
+  },
+  {
+    group: '二、报酬与扣款',
+    items: [
+      '工资条或结算单（截图需包含姓名、金额、扣款项目）',
+      '银行卡 / 微信 / 支付宝收款记录（注意显示付款方名称）',
+      '约定薪资、提成、发薪日的聊天记录或协议原文',
+      '被扣款、被拖欠的时间与金额明细（自行整理成表格）',
+    ],
+  },
+  {
+    group: '三、沟通与解除',
+    items: [
+      '书面或微信辞职通知（发送时间、对方已读/回复记录）',
+      '交接记录、归还物品签收单',
+      '对方拒绝结算、威胁扣款的聊天记录（务必完整截图，不要只截一句）',
+      '通话录音（自己参与的通话录音，作为证据一般可使用，勿剪辑）',
+    ],
+  },
+];
+
+const CHANNELS = [
+  {
+    name: '12333 人社服务热线',
+    tag: '电话 / 首选',
+    desc: '政策咨询与违法行为举报（收取押金、扣押证件、欠薪、不缴社保）。',
+    how: '拨打 12333，说明「用人单位名称 + 地点 + 具体违法行为 + 涉及金额」，可要求转属地劳动保障监察机构。建议工作日拨打并记录受理编号。',
+  },
+  {
+    name: '属地劳动保障监察大队',
+    tag: '现场投诉',
+    desc: '对收取押金、扣押证件、克扣拖欠工资等行为可责令限期改正、处罚款。',
+    how: '带身份证、证据复印件（原件自留）到用人单位所在地区/县人社局劳动保障监察机构填写投诉登记表；一般 5 个工作日内决定是否受理。',
+  },
+  {
+    name: '12345 政务服务便民热线',
+    tag: '电话 / 兜底',
+    desc: '不确定找哪个部门时，由 12345 转办属地人社、市场监管等部门。',
+    how: '说明诉求并要求书面/短信反馈办理结果，便于后续追踪。',
+  },
+  {
+    name: '全国根治欠薪线索反映平台',
+    tag: '线上',
+    desc: '人社部设立的欠薪线索反映渠道，可通过「国务院客户端」小程序进入。',
+    how: '填写单位信息、欠薪金额、时间与证据，提交后可查看办理进度。',
+  },
+  {
+    name: '12348 公共法律服务热线',
+    tag: '法律援助',
+    desc: '免费法律咨询；符合条件可申请法律援助指派律师。',
+    how: '说明「在校学生兼职被欠薪/被收费」，询问是否符合法律援助经济困难标准及所需材料。',
+  },
+  {
+    name: '学校就业指导中心 / 学院辅导员',
+    tag: '学生专属',
+    desc: '实习协议备案、单位资质核查、集体维权支持。',
+    how: '第一时间告知辅导员并提交协议与证据，学校可出面与单位沟通，也可将该单位移出实习合作名单。',
+  },
+  {
+    name: '劳动人事争议仲裁委员会',
+    tag: '仲裁（免费）',
+    desc: '主张工资、押金返还、加班费、二倍工资差额、工伤待遇等。',
+    how: '向劳动合同履行地或用人单位所在地仲裁委提交申请书（本页模板）+ 证据 + 身份证明；仲裁不收费，时效一般为 1 年。',
+  },
+  {
+    name: '人民法院',
+    tag: '诉讼',
+    desc: '不服仲裁裁决可自收到裁决书之日起 15 日内起诉；不构成劳动关系的劳务纠纷可直接起诉。',
+    how: '准备起诉状、证据目录、被告主体信息（国家企业信用信息公示系统可查），可通过「人民法院在线服务」小程序网上立案。',
+  },
+  {
+    name: '人社部门 / 12315（针对黑中介）',
+    tag: '举报中介',
+    desc: '无资质职业中介、虚假招聘、以介绍工作为名收取费用。',
+    how: '保留中介营业执照信息、收费凭证、聊天记录，向属地人社部门举报；涉虚假宣传可同步向市场监管部门（12315）投诉。',
+  },
+];
+
+const CHANNEL_BY_CATEGORY = {
+  乱收费: ['12333 人社服务热线', '属地劳动保障监察大队', '人社部门 / 12315（针对黑中介）'],
+  扣款: ['12333 人社服务热线', '属地劳动保障监察大队', '劳动人事争议仲裁委员会'],
+  工时: ['12333 人社服务热线', '劳动人事争议仲裁委员会'],
+  安全责任: ['属地劳动保障监察大队', '劳动人事争议仲裁委员会', '12348 公共法律服务热线'],
+  社会保险: ['12333 人社服务热线', '属地劳动保障监察大队'],
+  合同形式: ['12333 人社服务热线', '劳动人事争议仲裁委员会'],
+  人身权利: ['12333 人社服务热线', '属地劳动保障监察大队', '12348 公共法律服务热线'],
+  知识产权: ['12348 公共法律服务热线', '人民法院'],
+  违约责任: ['劳动人事争议仲裁委员会', '12348 公共法律服务热线'],
+  期限: ['12333 人社服务热线', '劳动人事争议仲裁委员会'],
+  变更权: ['劳动人事争议仲裁委员会', '12348 公共法律服务热线'],
+  择业自由: ['12348 公共法律服务热线', '劳动人事争议仲裁委员会'],
+  报酬: ['12333 人社服务热线', '劳动人事争议仲裁委员会'],
+};
+
+function buildEvidence(findings) {
+  const groups = BASE_EVIDENCE.map((g) => ({ group: g.group, items: [...g.items] }));
+  const seen = new Set();
+  groups.forEach((g) => g.items.forEach((i) => seen.add(i)));
+
+  const extra = [];
+  findings.forEach((f) => {
+    (f.evidence || []).forEach((e) => {
+      if (seen.has(e)) return;
+      seen.add(e);
+      extra.push(e);
+    });
+  });
+
+  if (extra.length) {
+    groups.push({ group: '四、本次体检命中的专项证据', items: extra });
+  }
+  return groups;
+}
+
+function buildChannels(findings) {
+  const names = new Set(['12333 人社服务热线', '属地劳动保障监察大队', '劳动人事争议仲裁委员会']);
+  findings.forEach((f) => {
+    (CHANNEL_BY_CATEGORY[f.category] || []).forEach((n) => names.add(n));
+  });
+  return CHANNELS.map((c) => ({ ...c, recommended: names.has(c.name) }));
+}
+
+function buildRequests(findings) {
+  const map = new Map();
+  findings.forEach((f) => {
+    const key = f.claimKey || (f.claims || []).join('|') || f.id;
+    (f.claims || []).forEach((c) => {
+      if (!map.has(key)) map.set(key, c);
+    });
+  });
+  if (!map.size) map.set('wage', '支付拖欠的劳动报酬');
+  return Array.from(map.values()).map((c, i) => {
+    const monetary = /^(支付|返还|补缴|赔偿)/.test(c) && !/证件/.test(c);
+    const tail = monetary ? '（金额：______ 元，以实际核算为准）' : '';
+    return `${i + 1}. 请求裁决被申请人${c}${tail}；`;
+  }).join('\n');
+}
+
+function buildTemplate(findings) {
+  return `劳动人事争议仲裁申请书
+
+申请人：__________，性别：____，出生日期：______年____月____日，
+身份证号：__________________，住址：__________________________，
+联系电话：______________，身份：在校学生（兼职 / 实习）。
+
+被申请人（用人单位）：__________________________
+统一社会信用代码：__________________（可在"国家企业信用信息公示系统"查询）
+住所地：____________________________________
+法定代表人（负责人）：____________，联系电话：______________
+
+仲裁请求
+${buildRequests(findings)}
+
+事实与理由
+申请人于 ______年____月____日 通过 ________________ 渠道入职被申请人处，
+岗位为 ____________，双方约定报酬为 ____________（元/小时 或 元/月），
+发薪日为每月 ____ 日。申请人实际提供劳动期间为 ______年____月____日
+至 ______年____月____日，工作地点为 ____________________。
+
+在职期间，被申请人存在以下问题：
+（1）____________________________________________________________；
+（2）____________________________________________________________；
+（3）____________________________________________________________。
+（此处逐条写明：时间、金额、经过，尽量与证据一一对应）
+
+申请人就上述问题与被申请人沟通（时间：______，方式：微信 / 当面 / 电话），
+被申请人于 ______ 答复 ____________________，问题未解决，故依法申请仲裁。
+
+上述事实有招聘信息截图、聊天记录、考勤记录、工资发放记录、收费凭证等证据证明，
+申请人已按要求提交证据材料清单及复印件。
+
+此致
+________________ 劳动人事争议仲裁委员会
+
+申请人（签名）：____________
+日期：______年____月____日
+
+附：
+1. 申请人身份证复印件 1 份；
+2. 证据材料清单及复印件 ____ 份；
+3. 用人单位主体信息（企业信用信息公示系统打印件）1 份。
+
+———————— 填写提示 ————————
+· 管辖：向劳动合同履行地或用人单位所在地的仲裁委提交（两者不一致时任选其一）。
+· 时效：一般为 1 年，自知道权利被侵害之日起算；劳动关系存续期间因拖欠劳动报酬发生争议的，不受 1 年限制，劳动关系终止的应自终止之日起 1 年内提出。
+· 金额：工资、加班费、押金返还等按实际核算填写；无法精确时可写"以实际核算为准"。
+· 如仲裁委认为不属于劳动争议（如在校生勤工助学），会出具不予受理通知，可据此直接向人民法院起诉。
+`;
+}
+
+function buildTips(findings) {
+  const tips = [
+    '先保全证据再沟通：截图要带时间和对方昵称，转账记录导出为 PDF 或长图，录音不要剪辑。',
+    '协商时用文字而不是语音，微信文字本身就是证据；对方口头答复可追问一句"我理解你的意思是……对吗"。',
+    '投诉与仲裁可以同时进行，不必等投诉结果；仲裁申请书可现场手写提交。',
+    '涉及人身伤害的，先就医并保留全部票据，30 日内要求单位申请工伤认定，单位不申请的可自行申请。',
+  ];
+  if (findings.some((f) => f.category === '乱收费' || f.category === '扣款')) {
+    tips.push('主张返还费用时，把每一笔金额、日期、支付方式列成表格，与转账凭证一一对应，能显著提高处理效率。');
+  }
+  if (findings.some((f) => f.id === 'waive_social_insurance')) {
+    tips.push('社保类诉求一般向社保征收机构或劳动保障监察投诉，仲裁对"补缴社保"的受理口径各地不同，可先投诉再视情况仲裁。');
+  }
+  return tips;
+}
+
+function buildDispute(report) {
+  const findings = report.findings || [];
+  return {
+    ok: true,
+    reportId: report.meta ? report.meta.id : '',
+    counts: report.meta ? report.meta.counts : { red: 0, high: 0, notice: 0 },
+    evidence: buildEvidence(findings),
+    channels: buildChannels(findings),
+    template: buildTemplate(findings),
+    tips: buildTips(findings),
+    note: '证据清单与文书模板由规则引擎按命中的风险类型生成，仅作参考；提交前请核对金额、主体名称与管辖机构。',
+  };
+}
+
+module.exports = { buildDispute, CHANNELS };
+
+};
+
+  var rules = req('./rules');
+  var engine = req('./engine');
+  var dispute = req('./dispute');
+
+  global.OfferCheck = {
+    RULES: rules.RULES,
+    analyze: engine.analyze,
+    buildDispute: dispute.buildDispute,
+    LEVEL_META: engine.LEVEL_META,
+    version: '2026-12-15'
+  };
+})(typeof window !== 'undefined' ? window : this);
+
+  </script>
+  <script>
+/**
+ * 内置示例合同（自动生成，请勿手改）
+ * 来源：test/fixtures/*.txt，与 Node 版 /api/samples 返回的数据一致。
+ */
+window.OFFERCHECK_SAMPLES = [
+  {
+    "file": "01-campus-promotion.txt",
+    "title": "示例一：校园推广兼职协议",
+    "text": "# 示例一：校园推广兼职协议\n\n校园推广兼职协议\n\n甲方：某文化传媒有限公司\n乙方：在校学生（兼职推广员）\n\n一、工作内容：乙方负责在校园内进行 APP 地推推广，工作地点为甲方指定的高校校区。\n二、工作期限：自 2025 年 3 月 1 日至 2025 年 6 月 30 日。\n三、乙方入职时须缴纳工服押金 200 元，押金在离职时退还。\n四、甲方统一配发工服，乙方需承担服装费 120 元，从首月工资中扣除。\n五、乙方工资按日结算，日薪面议，具体以公司通知为准。\n六、乙方迟到 10 分钟以上每次罚款 50 元，旷工一天扣三天工资。\n七、乙方如中途离职，未提前 30 日申请的不予结算当月工资。\n八、乙方同意甲方在宣传推广中永久、无偿、以任何形式使用其肖像。\n九、转正后表现优秀者月薪可涨至 6000 元，具体以公司考核为准。\n十、本协议一式两份，双方各执一份，自双方签字之日起生效。\n"
+  },
+  {
+    "file": "02-media-intern.txt",
+    "title": "示例二：新媒体运营实习协议",
+    "text": "# 示例二：新媒体运营实习协议\n\n新媒体运营实习协议\n\n甲方：某互联网科技有限公司\n乙方：某高校在校学生\n\n第一条 协议期限：本协议自 2025 年 7 月 1 日至 2025 年 12 月 31 日，期限 6 个月。\n第二条 前 3 个月为试用期，试用期内不发放工资，公司仅出具实习证明。\n第三条 乙方在实习期间拍摄的视频、撰写的文案及设计的全部成果，著作权永久无偿归公司所有。\n第四条 乙方离职后 2 年内不得从事同行业相关工作，公司无需支付任何补偿。\n第五条 协议期满后自动续约 6 个月，除非乙方提前 30 日书面提出。\n第六条 公司有权根据经营需要单方调整乙方岗位、工作地点及薪酬，乙方应无条件服从。\n第七条 乙方自愿放弃社会保险，公司每月随实习补贴发放 200 元社保补贴。\n第八条 实习补贴为每月 1500 元，每月 15 日发放至乙方指定账户。\n第九条 乙方应遵守公司保密制度，不得对外泄露未公开的运营数据。\n"
+  },
+  {
+    "file": "03-agency-parttime.txt",
+    "title": "示例三：劳务中介兼职推荐协议",
+    "text": "# 示例三：劳务中介兼职推荐协议\n\n劳务兼职推荐协议\n\n甲方：某人力资源服务有限公司\n乙方：在校大学生\n\n第一条 乙方需先缴纳中介服务费 380 元，用于推荐商场促销岗位，费用一经收取不予退还。\n第二条 乙方须将身份证原件交由甲方统一保管，工作满 30 天后归还。\n第三条 乙方上岗前须自费体检，体检费 150 元由乙方承担。\n第四条 乙方第一个月工资由甲方暂扣，作为履约保证金，工作满 3 个月后一次性发放。\n第五条 乙方在岗期间发生意外伤害或工伤，由乙方自行承担，与甲方无关。\n第六条 商场促销活动期间乙方须无条件服从加班安排，加班不另计加班费。\n第七条 乙方迟到或未完成销售任务，每次扣除 100 元，从当月工资中扣除。\n第八条 乙方擅自离职的，须支付违约金 3000 元。\n第九条 押金在乙方工作满 3 个月后方可退还，提前离职不予退还。\n第十条 甲方有权根据岗位情况调整乙方工作内容及提成比例，具体以公司通知为准。\n"
+  }
+];
+
+  </script>
+  <script>
+/**
+ * 兼职合同体检 · 静态版「本地接口层」
+ *
+ * 目的：让 public/app.js 一行不改地跑在纯静态环境里。
+ * 做法：接管 window.fetch 对 /api/* 的请求，把原来 Node 服务端的五个接口
+ *       （health / samples / ocr/status / ocr / analyze / dispute）在浏览器内实现：
+ *       - 规则匹配、报告生成、纠纷材料 → 调用 engine-bundle.js 暴露的 OfferCheck
+ *       - 图片识别 → 浏览器端 Tesseract.js，首次上传图片时才按需加载脚本
+ *
+ * 判定逻辑（文本清洗、空结果阈值、错误码与文案）与 server.js / src/ocr.js 保持一致。
+ */
+(function () {
+  'use strict';
+
+  var SINGLE_FILE = !!window.OFFERCHECK_SINGLE_FILE;
+
+  /* 浏览器端 OCR 的引擎脚本本体（tesseract.min.js / worker.min.js，约 176KB）自托管在
+     docs/vendor，语言包与 wasm 内核体积过大（chi_sim 约 20MB、core 约 5MB），走 CDN。
+     语言包用 jsdelivr 上的 naptha/tessdata 镜像（与 Node 版 data/tessdata 同源同版本 4.0.0），
+     比 tessdata.projectnaptha.com 更快且带 CORS 头。 */
+  var CDN = {
+    tesseract: 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js',
+    worker: 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js',
+    core: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0',
+    lang: 'https://cdn.jsdelivr.net/gh/naptha/tessdata@gh-pages/4.0.0'
+  };
+
+  var LOCAL = {
+    tesseract: 'vendor/tesseract/tesseract.min.js',
+    worker: 'vendor/tesseract/worker.min.js'
+  };
+
+  var LANGS = ['chi_sim', 'eng'];
+  var OCR_MAX_IMAGES = 6;
+  var OCR_MAX_MB = 10;
+  var OCR_MAX_REQUEST_MB = 15;
+  var OCR_TIMEOUT_MS = 90 * 1000;
+  var TEXT_LIMIT = 200 * 1024;
+
+  function absPath(rel) {
+    return new URL(rel, document.baseURI).href;
+  }
+
+  /** 构造一个最小可用的 Response 替身：app.js 只用到 ok / status / json() */
+  function jsonResponse(status, data) {
+    return {
+      ok: status >= 200 && status < 300,
+      status: status,
+      statusText: '',
+      headers: { get: function () { return 'application/json; charset=utf-8'; } },
+      json: function () { return Promise.resolve(data); },
+      text: function () { return Promise.resolve(JSON.stringify(data)); },
+      clone: function () { return jsonResponse(status, data); }
+    };
+  }
+
+  /* ---------------- 文本清洗（与 src/ocr.js 一致） ---------------- */
+  function normalizeText(input) {
+    var text = String(input || '').replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ');
+
+    for (var i = 0; i < 5; i += 1) {
+      var next = text.replace(/([\u4e00-\u9fff]) (?=[\u4e00-\u9fff])/g, '$1');
+      if (next === text) break;
+      text = next;
+    }
+
+    text = text
+      .replace(/[ \t]*([，。；：！？、）】》])[ \t]*/g, '$1')
+      .replace(/([（【《])[ \t]*/g, '$1')
+      .replace(/\([ \t]+/g, '(')
+      .replace(/[ \t]+\)/g, ')')
+      .replace(/([\u4e00-\u9fff])[ \t]*[:;][ \t]*/g, '$1：')
+      .replace(/[ \t]*\n[ \t]*/g, '\n');
+
+    var lines = text.split('\n').map(function (line) { return line.trim(); }).filter(function (line) {
+      if (!line) return false;
+      var compact = line.replace(/[\s\p{P}\p{S}]/gu, '');
+      if (compact.length <= 1) return false;
+      if (/^[一二三四五六七八九十百]+$/.test(compact)) return false;
+      return true;
+    });
+
+    return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  function meaningfulLength(text) {
+    return text.replace(/[\s\p{P}\p{S}]/gu, '').length;
+  }
+
+  /* ---------------- 按需加载 Tesseract ---------------- */
+  var scriptPromise = null;
+  var workerPromise = null;
+
+  function loadScript(url, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        reject(new Error('加载 OCR 引擎脚本超时（' + Math.round(timeoutMs / 1000) + ' 秒）：' + url));
+      }, timeoutMs);
+
+      var el = document.createElement('script');
+      el.src = url;
+      el.async = true;
+      el.onload = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      el.onerror = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        reject(new Error('找不到 OCR 引擎脚本：' + url));
+      };
+      document.head.appendChild(el);
+    });
+  }
+
+  function ensureTesseract() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (scriptPromise) return scriptPromise;
+
+    var url = SINGLE_FILE ? CDN.tesseract : absPath(LOCAL.tesseract);
+    var hint = SINGLE_FILE
+      ? '单文件版需要联网从 CDN 加载 OCR 引擎，请检查网络后重试'
+      : '站点可能缺少 vendor/tesseract/tesseract.min.js，请重新部署 docs 目录';
+
+    scriptPromise = loadScript(url, 30000)
+      .catch(function (err) {
+        scriptPromise = null;
+        throw new Error('图片识别引擎加载失败：' + err.message + '。' + hint + '。文字粘贴录入完全不受影响。');
+      })
+      .then(function () {
+        if (!window.Tesseract) {
+          scriptPromise = null;
+          throw new Error('OCR 引擎脚本已加载，但没有找到 Tesseract 对象（文件可能不完整）。文字粘贴录入完全不受影响。');
+        }
+        return window.Tesseract;
+      });
+
+    return scriptPromise;
+  }
+
+  function createOcrWorker() {
+    return ensureTesseract().then(function (T) {
+      var options = {
+        logger: function () {},
+        errorHandler: function () {}
+      };
+
+      if (SINGLE_FILE) {
+        options.workerPath = CDN.worker;
+        options.corePath = CDN.core;
+        options.langPath = CDN.lang;
+      } else {
+        options.workerPath = absPath(LOCAL.worker);
+        options.corePath = CDN.core;
+        options.langPath = CDN.lang;
+      }
+      /* 语言包与 wasm 内核必须从 CDN 取，故关闭本地缓存写入以外的一切额外路径 */
+      options.cacheMethod = 'write';
+      options.gzip = true;
+
+      return T.createWorker(LANGS.slice(), 1, options).catch(function (err) {
+        workerPromise = null;
+        var detail = err && err.message ? err.message : String(err);
+        throw new Error(
+          'OCR 引擎初始化失败：' + detail +
+          '。中英文语言包需要联网从 CDN（' + CDN.lang + '）下载，请检查网络或稍后重试；文字粘贴录入完全不受影响。'
+        );
+      });
+    });
+  }
+
+  function getWorker() {
+    if (!workerPromise) {
+      workerPromise = createOcrWorker();
+      workerPromise.catch(function () { workerPromise = null; });
+    }
+    return workerPromise;
+  }
+
+  function dropWorker() {
+    var p = workerPromise;
+    workerPromise = null;
+    if (p) {
+      p.then(function (w) { if (w && w.terminate) w.terminate(); }).catch(function () {});
+    }
+  }
+
+  /* ---------------- 各接口实现 ---------------- */
+  function handleHealth() {
+    var rules = (window.OfferCheck && window.OfferCheck.RULES) ? window.OfferCheck.RULES.length : 0;
+    return jsonResponse(200, {
+      ok: true,
+      service: 'parttime-contract-check-static',
+      mode: SINGLE_FILE ? 'single-file' : 'static-pages',
+      rules: rules
+    });
+  }
+
+  function handleSamples() {
+    var samples = (window.OFFERCHECK_SAMPLES || []).map(function (s) {
+      return { title: s.title, text: s.text };
+    });
+    return jsonResponse(200, { ok: true, samples: samples });
+  }
+
+  function handleOcrStatus() {
+    return jsonResponse(200, {
+      ok: true,
+      available: true,
+      engine: 'Tesseract.js（浏览器端）',
+      langs: LANGS.slice(),
+      timeoutSec: OCR_TIMEOUT_MS / 1000,
+      missing: [],
+      lazy: true,
+      maxImages: OCR_MAX_IMAGES,
+      maxImageMB: OCR_MAX_MB,
+      accepts: ['image/png', 'image/jpeg', 'image/webp'],
+      note: '识别引擎在第一次上传图片时才加载'
+    });
+  }
+
+  function withTimeout(promise, ms, message) {
+    return new Promise(function (resolve, reject) {
+      var timer = setTimeout(function () {
+        var err = new Error(message);
+        err.code = 'OCR_TIMEOUT';
+        reject(err);
+      }, ms);
+      promise.then(
+        function (v) { clearTimeout(timer); resolve(v); },
+        function (e) { clearTimeout(timer); reject(e); }
+      );
+    });
+  }
+
+  function handleOcr(body) {
+    var image = body && body.image;
+    if (!image) {
+      return Promise.resolve(jsonResponse(400, { ok: false, code: 'BAD_IMAGE', error: '缺少图片数据，请重新选择图片' }));
+    }
+
+    var matched = /^data:(image\/(?:png|jpe?g|webp));base64,([\s\S]+)$/i.exec(String(image));
+    if (!matched) {
+      return Promise.resolve(jsonResponse(400, { ok: false, code: 'BAD_IMAGE', error: '不支持的文件类型，仅支持 jpg / png / webp 图片' }));
+    }
+
+    var bytes = Math.floor((matched[2].replace(/\s/g, '').length * 3) / 4);
+    if (bytes < 100) {
+      return Promise.resolve(jsonResponse(400, { ok: false, code: 'BAD_IMAGE', error: '图片数据为空或过小，请重新上传' }));
+    }
+    if (bytes > OCR_MAX_REQUEST_MB * 1024 * 1024) {
+      return Promise.resolve(jsonResponse(413, { ok: false, code: 'TOO_LARGE', error: '图片过大，请压缩后再传' }));
+    }
+
+    var started = Date.now();
+    return getWorker()
+      .then(function (worker) {
+        return withTimeout(
+          worker.recognize(String(image)),
+          OCR_TIMEOUT_MS,
+          '识别超时（超过 90 秒），请压缩图片或换一张再试'
+        );
+      })
+      .then(function (result) {
+        var raw = (result && result.data && result.data.text) || '';
+        var text = normalizeText(raw);
+        var confidence = Math.round((result && result.data && result.data.confidence) || 0);
+        var ms = Date.now() - started;
+
+        if (meaningfulLength(text) < 3) {
+          return jsonResponse(422, {
+            ok: false,
+            code: 'NO_TEXT',
+            error: '这张图没有识别出可用文字。请确认：① 图片是否过暗/过糊；② 是否只拍到边缘；③ 建议正对合同、让文字占满画面后重拍。',
+            confidence: confidence,
+            ms: ms
+          });
+        }
+
+        return jsonResponse(200, { ok: true, text: text, confidence: confidence, chars: text.length, ms: ms });
+      })
+      .catch(function (err) {
+        if (err && err.code === 'OCR_TIMEOUT') {
+          dropWorker();
+          return jsonResponse(504, { ok: false, code: 'OCR_TIMEOUT', error: err.message });
+        }
+        return jsonResponse(500, {
+          ok: false,
+          code: 'OCR_FAILED',
+          error: (err && err.message) || '识别失败，请重试或换一张图片'
+        });
+      });
+  }
+
+  function handleAnalyze(body) {
+    if (!window.OfferCheck || typeof window.OfferCheck.analyze !== 'function') {
+      return jsonResponse(500, { ok: false, error: '规则引擎未加载，请刷新页面重试（engine-bundle.js 缺失或损坏）' });
+    }
+    var text = String((body && body.text) || '').trim();
+    if (!text) return jsonResponse(400, { ok: false, error: '请先粘贴合同或招聘信息文本' });
+    if (text.length < 20) return jsonResponse(400, { ok: false, error: '文本太短，至少粘贴 20 个字才能分析' });
+    if (text.length > TEXT_LIMIT) return jsonResponse(413, { ok: false, error: '文本过长（上限 200KB），请截取关键条款再试' });
+
+    try {
+      return jsonResponse(200, window.OfferCheck.analyze(text));
+    } catch (err) {
+      return jsonResponse(500, { ok: false, error: '分析失败：' + ((err && err.message) || '未知错误') });
+    }
+  }
+
+  function handleDispute(body) {
+    if (!window.OfferCheck || typeof window.OfferCheck.buildDispute !== 'function') {
+      return jsonResponse(500, { ok: false, error: '规则引擎未加载，请刷新页面重试（engine-bundle.js 缺失或损坏）' });
+    }
+    var text = String((body && body.text) || '').trim();
+    if (!text) return jsonResponse(400, { ok: false, error: '请先完成一次体检' });
+
+    try {
+      return jsonResponse(200, window.OfferCheck.buildDispute(window.OfferCheck.analyze(text)));
+    } catch (err) {
+      return jsonResponse(500, { ok: false, error: '生成失败：' + ((err && err.message) || '未知错误') });
+    }
+  }
+
+  /* ---------------- fetch 接管 ---------------- */
+  var rawFetch = typeof window.fetch === 'function' ? window.fetch.bind(window) : null;
+
+  function readBody(init) {
+    if (!init || !init.body) return Promise.resolve({});
+    if (typeof init.body !== 'string') return Promise.resolve({});
+    try {
+      return Promise.resolve(JSON.parse(init.body));
+    } catch (err) {
+      return Promise.reject(new Error('请求格式错误'));
+    }
+  }
+
+  function route(pathname, init) {
+    return readBody(init).then(function (body) {
+      switch (pathname) {
+        case '/api/health': return handleHealth();
+        case '/api/samples': return handleSamples();
+        case '/api/ocr/status': return handleOcrStatus();
+        case '/api/ocr': return handleOcr(body);
+        case '/api/analyze': return handleAnalyze(body);
+        case '/api/dispute': return handleDispute(body);
+        default: return jsonResponse(404, { ok: false, error: '接口不存在' });
+      }
+    }).catch(function (err) {
+      return jsonResponse(400, { ok: false, error: (err && err.message) || '请求格式错误' });
+    });
+  }
+
+  window.fetch = function (input, init) {
+    var url = typeof input === 'string' ? input : (input && input.url) || '';
+    var pathname = url;
+
+    try {
+      pathname = new URL(url, document.baseURI).pathname;
+    } catch (err) {
+      pathname = url;
+    }
+
+    /* 兼容部署在子路径下的情况：/parttime-contract-check/api/analyze → /api/analyze */
+    var apiIndex = pathname.indexOf('/api/');
+    if (apiIndex >= 0) {
+      return Promise.resolve(route(pathname.slice(apiIndex), init));
+    }
+
+    if (rawFetch) return rawFetch(input, init);
+    return Promise.reject(new Error('当前环境不支持网络请求'));
+  };
+
+  /* 暴露给调试与 README 说明使用 */
+  window.OfferCheckStatic = {
+    mode: SINGLE_FILE ? 'single-file' : 'static-pages',
+    langPath: CDN.lang,
+    corePath: CDN.core,
+    normalizeText: normalizeText,
+    preloadOcr: function () { return getWorker(); }
+  };
+})();
+
+  </script>
+  <script>
+/* 兼职合同体检 · 前端逻辑（无框架、无构建） */
+(function () {
+  'use strict';
+
+  const $ = (sel) => document.querySelector(sel);
+  const state = {
+    text: '',
+    report: null,
+    dispute: null,
+    sourceMode: 'highlight',
+    samples: [],
+    ocr: [],
+    ocrBusy: false,
+    ocrReady: false,
+  };
+
+  const LEVEL_TEXT = { red: '红线', high: '高风险', notice: '注意' };
+  const LEVEL_RANK = { red: 3, high: 2, notice: 1 };
+  const OCR_MAX_FILES = 6;
+  const OCR_MAX_MB = 10;
+  let ocrSeq = 0;
+
+  /* ---------------- 基础工具 ---------------- */
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.hidden = false;
+    requestAnimationFrame(() => el.classList.add('is-show'));
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      el.classList.remove('is-show');
+      setTimeout(() => { el.hidden = true; }, 220);
+    }, 2000);
+  }
+
+  async function copyText(text, btn) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      if (btn) {
+        const old = btn.textContent;
+        btn.textContent = '已复制';
+        btn.classList.add('is-done');
+        setTimeout(() => { btn.textContent = old; btn.classList.remove('is-done'); }, 1600);
+      } else {
+        toast('已复制到剪贴板');
+      }
+      return true;
+    } catch (err) {
+      toast('复制失败，请手动选中文字复制');
+      return false;
+    }
+  }
+
+  function download(filename, content) {
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    toast('已下载 ' + filename);
+  }
+
+  function showError(box, msg) {
+    const el = typeof box === 'string' ? $(box) : box;
+    el.textContent = msg;
+    el.hidden = false;
+  }
+
+  function clearError(box) {
+    const el = typeof box === 'string' ? $(box) : box;
+    el.hidden = true;
+    el.textContent = '';
+  }
+
+  async function postJSON(url, body) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (e) {
+      throw new Error(`服务返回异常（HTTP ${res.status}），请确认本地服务仍在运行`);
+    }
+    if (!res.ok || !data || data.ok === false) {
+      throw new Error((data && data.error) || `请求失败（HTTP ${res.status}）`);
+    }
+    return data;
+  }
+
+  /* ---------------- 视图切换 ---------------- */
+  function switchView(name) {
+    document.querySelectorAll('.view').forEach((v) => v.classList.remove('is-active'));
+    const view = $('#view-' + name);
+    if (view) view.classList.add('is-active');
+    document.querySelectorAll('.tab').forEach((t) => {
+      t.classList.toggle('is-active', t.dataset.view === name);
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function enableTabs() {
+    document.querySelectorAll('.tab').forEach((t) => {
+      if (t.dataset.view !== 'input') t.disabled = false;
+    });
+  }
+
+  /* ---------------- 原文高亮 ---------------- */
+  function mergeRanges(list) {
+    const sorted = list.slice().sort((a, b) => a.start - b.start || b.end - a.end);
+    const out = [];
+    sorted.forEach((r) => {
+      const last = out[out.length - 1];
+      if (last && r.start < last.end) {
+        last.end = Math.max(last.end, r.end);
+        if (LEVEL_RANK[r.level] > LEVEL_RANK[last.level]) last.level = r.level;
+      } else {
+        out.push({ start: r.start, end: r.end, level: r.level });
+      }
+    });
+    return out;
+  }
+
+  function renderSource() {
+    const el = $('#source-text');
+    const report = state.report;
+    if (!report) return;
+    if (state.sourceMode === 'plain') {
+      el.textContent = state.text;
+      return;
+    }
+    const ranges = mergeRanges(report.highlights || []);
+    let html = '';
+    let cursor = 0;
+    ranges.forEach((r) => {
+      if (r.start > cursor) html += esc(state.text.slice(cursor, r.start));
+      const part = esc(state.text.slice(r.start, r.end));
+      html += `<mark data-level="${r.level}">${part}</mark>`;
+      cursor = r.end;
+    });
+    html += esc(state.text.slice(cursor));
+    el.innerHTML = html;
+  }
+
+  function snippetHTML(sn) {
+    const text = sn.text || '';
+    const hit = sn.hit;
+    if (!hit || hit.end <= hit.start) return esc(text);
+    return `${esc(text.slice(0, hit.start))}<mark>${esc(text.slice(hit.start, hit.end))}</mark>${esc(text.slice(hit.end))}`;
+  }
+
+  /* ---------------- 报告渲染 ---------------- */
+  function verdictText(report) {
+    const c = report.meta.counts;
+    if (!report.meta.total) {
+      return '未命中已知风险条款。仍建议确认三件事：<strong>书面协议、明确的小时/日薪、明确的发薪日</strong>，并把口头承诺补进书面。';
+    }
+    const reds = report.findings.filter((f) => f.level === 'red').map((f) => f.name);
+    let text = `共发现 <strong>${report.meta.total}</strong> 条风险条款：红线 ${c.red} 条、高风险 ${c.high} 条、注意 ${c.notice} 条。`;
+    if (c.red > 0) {
+      text += `建议先处理红线条款（${esc(reds.join('、'))}），要求删除或书面修改后再签；对拒不修改的，慎重考虑是否入职。`;
+    } else if (c.high > 0) {
+      text += '建议就高风险条款逐条谈判，把「按公司规定」「面议」等表述替换为具体数字与日期。';
+    } else {
+      text += '整体条款较规范，签约前确认口头承诺已写入书面即可。';
+    }
+    return text;
+  }
+
+  function renderFinding(f, i) {
+    const open = f.level === 'red';
+    const snippets = (f.snippets || []).map((sn) => {
+      const detail = sn.detail ? `<div class="hit-detail">${esc(sn.detail)}</div>` : '';
+      return `<div class="snippet">${snippetHTML(sn)}</div>${detail}`;
+    }).join('');
+
+    const basis = (f.basis || []).map((b) => `
+      <div class="basis">
+        <div class="basis-code">${esc(b.code)}${b.confirm ? '<span class="confirm-tag">条文号需人工确认</span>' : ''}</div>
+        <div class="basis-quote">${esc(b.quote)}</div>
+      </div>`).join('');
+
+    return `
+      <div class="finding ${open ? 'is-open' : ''}" data-level="${f.level}" data-id="${esc(f.id)}">
+        <button class="finding-head" type="button">
+          <span class="idx">${String(i + 1).padStart(2, '0')}</span>
+          <span class="badge ${f.level}">${LEVEL_TEXT[f.level]}</span>
+          <span class="finding-name">${esc(f.name)}</span>
+          <span class="finding-count">${f.snippets.length} 处</span>
+          <span class="chevron">▶</span>
+        </button>
+        <div class="finding-body">
+          <div class="block">
+            <div class="block-label">原文片段</div>
+            ${snippets}
+          </div>
+          <div class="block">
+            <div class="block-label">问题解释</div>
+            <div class="explain">${esc(f.explain)}</div>
+          </div>
+          <div class="block">
+            <div class="block-label">法律依据</div>
+            <div class="basis-list">${basis}</div>
+          </div>
+          <div class="block">
+            <div class="block-label">修改建议</div>
+            <div class="fix">${esc(f.fix)}</div>
+          </div>
+          <div class="block">
+            <div class="block-label">谈判话术（可直接复制）</div>
+            <div class="script-box">
+              <p>${esc(f.script)}</p>
+              <button class="copy-btn no-print" type="button" data-copy="${esc(f.script)}">复制</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function renderReport(report) {
+    state.report = report;
+    const m = report.meta;
+    const time = new Date(m.createdAt);
+    const pad = (n) => String(n).padStart(2, '0');
+    const timeText = `${time.getFullYear()}-${pad(time.getMonth() + 1)}-${pad(time.getDate())} ${pad(time.getHours())}:${pad(time.getMinutes())}`;
+
+    $('#report-meta').textContent = `报告编号 ${m.id} ｜ 生成时间 ${timeText} ｜ 原文 ${m.chars} 字 ｜ 已比对 ${m.rulesetSize} 条规则`;
+    $('#report-id').textContent = m.id;
+
+    $('#score-num').textContent = m.score;
+    const stamp = $('#grade-stamp');
+    stamp.textContent = m.grade;
+    stamp.dataset.grade = m.gradeKey;
+
+    $('#stat-row').innerHTML = `
+      <div class="stat red"><span class="num">${m.counts.red}</span><span class="label">红线条款</span></div>
+      <div class="stat high"><span class="num">${m.counts.high}</span><span class="label">高风险条款</span></div>
+      <div class="stat notice"><span class="num">${m.counts.notice}</span><span class="label">注意条款</span></div>
+      <div class="stat total"><span class="num">${m.total}</span><span class="label">命中条款总数</span></div>`;
+
+    $('#verdict').innerHTML = verdictText(report);
+
+    $('#report-notes').innerHTML = (report.notes || []).map((n) => `<p>${esc(n)}</p>`).join('');
+
+    const findings = $('#findings');
+    if (!report.findings.length) {
+      findings.innerHTML = '<div class="loading-line">未发现已知风险条款 —— 这是好现象。建议仍然保留书面协议，并把薪资、工时、发薪日写清楚。</div>';
+    } else {
+      findings.innerHTML = report.findings.map(renderFinding).join('');
+    }
+
+    $('#detail-sub').innerHTML = m.total
+      ? `共 ${m.total} 条，按严重程度排序
+      <button class="btn btn-mini no-print" type="button" id="btn-expand-all">展开全部</button>`
+      : '本次未命中风险规则';
+
+    state.sourceMode = 'highlight';
+    $('#btn-toggle-source').textContent = '切换纯文本';
+    renderSource();
+
+    switchView('report');
+    enableTabs();
+  }
+
+  /* ---------------- 分析 ---------------- */
+  async function analyze() {
+    const text = $('#contract-text').value.trim();
+    clearError('#error-box');
+
+    if (!text) {
+      showError('#error-box', '请先粘贴合同或招聘信息文本，再点击「开始体检」。');
+      $('#contract-text').focus();
+      return;
+    }
+    if (text.length < 20) {
+      showError('#error-box', '文本太短（至少 20 个字）。请粘贴完整条款，或点击下方内置样例体验。');
+      return;
+    }
+
+    const btn = $('#btn-analyze');
+    btn.disabled = true;
+    btn.querySelector('.btn-label').hidden = true;
+    btn.querySelector('.btn-loading').hidden = false;
+
+    try {
+      const report = await postJSON('/api/analyze', { text });
+      state.text = text;
+      renderReport(report);
+      state.dispute = null;
+      $('#dispute-body').innerHTML = '';
+    } catch (err) {
+      showError('#error-box', '分析失败：' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.querySelector('.btn-label').hidden = false;
+      btn.querySelector('.btn-loading').hidden = true;
+    }
+  }
+
+  /* ---------------- 纠纷模式 ---------------- */
+  function renderDispute(d) {
+    state.dispute = d;
+    const evidence = d.evidence.map((g) => `
+      <div class="evidence-group">
+        <h4>${esc(g.group)}</h4>
+        <ul>${g.items.map((it) => `<li>${esc(it)}</li>`).join('')}</ul>
+      </div>`).join('');
+
+    const channels = d.channels.map((c) => `
+      <div class="channel ${c.recommended ? 'is-recommended' : ''}">
+        <div class="channel-head">
+          <strong>${esc(c.name)}</strong>
+          <span class="channel-tag">${esc(c.tag)}</span>
+          ${c.recommended ? '<span class="rec-tag">本单推荐</span>' : ''}
+        </div>
+        <p>${esc(c.desc)}</p>
+        <p class="how">${esc(c.how)}</p>
+      </div>`).join('');
+
+    const tips = (d.tips || []).map((t) => `<li>${esc(t)}</li>`).join('');
+
+    $('#dispute-body').innerHTML = `
+      <div class="dispute-card">
+        <h3><span class="num-tag">01</span>证据清单</h3>
+        <p class="dispute-desc">按下方顺序整理，每项都准备「原件 + 复印件（截图打印件）」。证据越多，协商和投诉的主动权越大。</p>
+        ${evidence}
+      </div>
+
+      <div class="dispute-card">
+        <h3><span class="num-tag">02</span>投诉与维权渠道</h3>
+        <p class="dispute-desc">带「本单推荐」的渠道与你命中的风险类型最相关，可同时使用，互不影响。</p>
+        <div class="channels">${channels}</div>
+      </div>
+
+      <div class="dispute-card">
+        <h3><span class="num-tag">03</span>仲裁申请书模板</h3>
+        <p class="dispute-desc">请求事项已按本次命中的风险自动生成，填写横线处即可提交。仲裁不收费。</p>
+        <div class="template-tools no-print">
+          <button class="btn btn-mini" type="button" id="btn-copy-template">复制全文</button>
+          <button class="btn btn-mini" type="button" id="btn-download-template">下载 .txt</button>
+        </div>
+        <pre class="template" id="template-text">${esc(d.template)}</pre>
+      </div>
+
+      <div class="dispute-card tips">
+        <h3><span class="num-tag">04</span>维权要点</h3>
+        <ul>${tips}</ul>
+        <p class="dispute-desc" style="margin-top:10px">${esc(d.note)}</p>
+      </div>`;
+  }
+
+  async function loadDispute() {
+    if (!state.text) return;
+    clearError('#dispute-error');
+    if (state.dispute) {
+      renderDispute(state.dispute);
+      return;
+    }
+    $('#dispute-body').innerHTML = '<div class="loading-line">正在按命中的风险类型生成证据清单与文书…</div>';
+    try {
+      const data = await postJSON('/api/dispute', { text: state.text });
+      renderDispute(data);
+    } catch (err) {
+      $('#dispute-body').innerHTML = '';
+      showError('#dispute-error', '生成失败：' + err.message);
+    }
+  }
+
+  function allScriptsText() {
+    if (!state.report) return '';
+    const lines = [`兼职合同体检 · 谈判话术清单（报告编号 ${state.report.meta.id}）`, ''];
+    state.report.findings.forEach((f, i) => {
+      lines.push(`${i + 1}. 【${LEVEL_TEXT[f.level]}】${f.name}`);
+      lines.push(`   命中原文：${f.snippets.map((s) => s.text).join(' / ')}`);
+      lines.push(`   话术：${f.script}`);
+      lines.push('');
+    });
+    return lines.join('\n');
+  }
+
+  function disputeText() {
+    const d = state.dispute;
+    if (!d) return '';
+    const evidence = d.evidence.map((g) => `${g.group}\n${g.items.map((i) => `  □ ${i}`).join('\n')}`).join('\n\n');
+    const channels = d.channels.map((c) => `· ${c.name}（${c.tag}）${c.recommended ? '【本单推荐】' : ''}\n  ${c.desc}\n  怎么用：${c.how}`).join('\n\n');
+    const tips = (d.tips || []).map((t) => `· ${t}`).join('\n');
+    return [
+      `兼职合同纠纷材料包（报告编号 ${d.reportId}）`,
+      '',
+      '一、证据清单',
+      evidence,
+      '',
+      '二、投诉与维权渠道',
+      channels,
+      '',
+      '三、仲裁申请书模板',
+      d.template,
+      '',
+      '四、维权要点',
+      tips,
+      '',
+      d.note,
+    ].join('\n');
+  }
+
+  /* ---------------- 图片上传 + OCR ---------------- */
+  function setOcrBanner(msg, isError) {
+    const el = $('#ocr-banner');
+    if (!msg) {
+      el.hidden = true;
+      el.textContent = '';
+      return;
+    }
+    el.textContent = msg;
+    el.classList.toggle('is-error', !!isError);
+    el.hidden = false;
+  }
+
+  async function checkOcrStatus() {
+    try {
+      const res = await fetch('/api/ocr/status');
+      const data = await res.json();
+      state.ocrReady = !!data.available;
+      if (!data.available) {
+        setOcrBanner(
+          `图片识别暂不可用（缺少：${data.missing.join('、')}）。请在项目目录执行 npm install 后重启服务；文字粘贴录入不受影响。`,
+          true,
+        );
+      }
+    } catch (err) {
+      state.ocrReady = false;
+      setOcrBanner('无法连接本地服务，图片识别不可用；文字粘贴录入不受影响。', true);
+    }
+  }
+
+  function renderThumbs() {
+    const box = $('#thumbs');
+    if (!state.ocr.length) {
+      box.innerHTML = '';
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    const LABEL = { pending: '待识别', running: '识别中', done: '已识别', error: '失败' };
+    box.innerHTML = state.ocr.map((it, i) => `
+      <div class="thumb" data-status="${it.status}" title="${esc(it.name)}${it.error ? `：${esc(it.error)}` : ''}">
+        <img src="${it.url}" alt="第 ${i + 1} 张：${esc(it.name)}" />
+        <button class="thumb-remove" type="button" data-remove="${it.id}" title="移除这张">×</button>
+        <div class="thumb-meta">
+          <span class="thumb-name">${i + 1}. ${esc(it.name)}</span>
+          <span class="thumb-state">${LABEL[it.status]}</span>
+        </div>
+        ${it.status === 'done' ? `<div class="thumb-meta"><span>${it.chars} 字</span><span>置信度 ${it.confidence}</span></div>` : ''}
+        ${it.status === 'error' ? `<button class="thumb-retry" type="button" data-retry="${it.id}">重试这张</button>` : ''}
+      </div>`).join('');
+  }
+
+  function updateOcrProgress() {
+    const el = $('#ocr-progress');
+    const total = state.ocr.length;
+    if (!total) {
+      el.hidden = true;
+      el.innerHTML = '';
+      return;
+    }
+    const done = state.ocr.filter((i) => i.status === 'done').length;
+    const failed = state.ocr.filter((i) => i.status === 'error').length;
+    const working = state.ocr.some((i) => i.status === 'running' || i.status === 'pending');
+    el.hidden = false;
+
+    if (working) {
+      const current = Math.min(done + failed + 1, total);
+      el.innerHTML = `<span class="spinner"></span><span>正在识别第 ${current} / ${total} 张…（已完成 ${done} 张${failed ? `，失败 ${failed} 张` : ''}）</span>`;
+    } else if (failed) {
+      const first = state.ocr.find((i) => i.status === 'error');
+      const reason = first ? `失败原因：${esc(first.error)} ` : '';
+      el.innerHTML = `<span>共 ${total} 张：成功 ${done} 张，失败 ${failed} 张。${reason}可点缩略图上的「重试这张」，或换一张更清晰的照片。</span>`;
+    } else {
+      el.innerHTML = `<span>共 ${total} 张，识别完成。文字已追加到下方文本框，<strong>请先核对修改，再点「开始体检」</strong>。</span>`;
+    }
+  }
+
+  function appendRecognizedText(text) {
+    const ta = $('#contract-text');
+    const current = ta.value.replace(/[ \t]+$/, '').replace(/\n+$/, '');
+    ta.value = current ? `${current}\n\n${text}` : text;
+    $('#char-count').textContent = `${ta.value.length} 字`;
+  }
+
+  /** 压缩到合适尺寸再上传：只影响传输体积，不改变可读性 */
+  function prepareImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxSide = 1800;
+          const minSide = 1000;
+          const longest = Math.max(img.naturalWidth, img.naturalHeight);
+          let scale = 1;
+          if (longest > maxSide) scale = maxSide / longest;
+          else if (longest < minSide) scale = Math.min(1.8, minSide / longest);
+
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          const isPng = /png|webp/i.test(file.type);
+          const dataUrl = isPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.92);
+          URL.revokeObjectURL(url);
+          resolve(dataUrl);
+        } catch (err) {
+          URL.revokeObjectURL(url);
+          reject(new Error('图片处理失败，请换一张试试'));
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('图片无法读取，可能已损坏'));
+      };
+      img.src = url;
+    });
+  }
+
+  function addImageFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    if (!state.ocrReady) {
+      setOcrBanner('图片识别暂不可用，暂时无法上传图片；可以先粘贴文字。', true);
+      return;
+    }
+    setOcrBanner('');
+    const rejected = [];
+
+    files.forEach((file) => {
+      if (state.ocr.length >= OCR_MAX_FILES) {
+        rejected.push(`一次最多 ${OCR_MAX_FILES} 张，${file.name} 已忽略`);
+        return;
+      }
+      if (!/^image\/(png|jpe?g|webp)$/i.test(file.type)) {
+        rejected.push(`${file.name}：仅支持 jpg / png / webp`);
+        return;
+      }
+      if (file.size > OCR_MAX_MB * 1024 * 1024) {
+        rejected.push(`${file.name}：超过 ${OCR_MAX_MB}MB，请压缩后再传`);
+        return;
+      }
+      ocrSeq += 1;
+      state.ocr.push({
+        id: ocrSeq,
+        file,
+        url: URL.createObjectURL(file),
+        name: file.name,
+        status: 'pending',
+        text: '',
+        chars: 0,
+        confidence: 0,
+        error: '',
+      });
+    });
+
+    if (rejected.length) setOcrBanner(rejected.join('；'), true);
+    renderThumbs();
+    updateOcrProgress();
+    processQueue();
+  }
+
+  async function processQueue() {
+    if (state.ocrBusy) return;
+    state.ocrBusy = true;
+    try {
+      for (;;) {
+        const item = state.ocr.find((i) => i.status === 'pending');
+        if (!item) break;
+        item.status = 'running';
+        item.error = '';
+        renderThumbs();
+        updateOcrProgress();
+
+        try {
+          const dataUrl = await prepareImage(item.file);
+          const data = await postJSON('/api/ocr', { image: dataUrl });
+          item.text = data.text;
+          item.chars = data.chars;
+          item.confidence = data.confidence;
+          item.status = 'done';
+          appendRecognizedText(data.text);
+        } catch (err) {
+          item.status = 'error';
+          item.error = err.message || '识别失败';
+        }
+        renderThumbs();
+        updateOcrProgress();
+      }
+    } finally {
+      state.ocrBusy = false;
+      updateOcrProgress();
+    }
+  }
+
+  function removeOcrItem(id) {
+    const idx = state.ocr.findIndex((i) => i.id === Number(id));
+    if (idx < 0) return;
+    const [item] = state.ocr.splice(idx, 1);
+    if (item.url) URL.revokeObjectURL(item.url);
+    renderThumbs();
+    updateOcrProgress();
+  }
+
+  function retryOcrItem(id) {
+    const item = state.ocr.find((i) => i.id === Number(id));
+    if (!item) return;
+    item.status = 'pending';
+    item.error = '';
+    renderThumbs();
+    updateOcrProgress();
+    processQueue();
+  }
+
+  /* ---------------- 事件绑定 ---------------- */
+  function bind() {
+    const ta = $('#contract-text');
+    const dz = $('#drop-zone');
+    const fileInput = $('#file-input');
+
+    dz.addEventListener('click', () => {
+      if (!state.ocrReady) {
+        setOcrBanner('图片识别暂不可用，暂时无法上传图片；可以先粘贴文字。', true);
+        return;
+      }
+      fileInput.click();
+    });
+
+    dz.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        dz.click();
+      }
+    });
+
+    fileInput.addEventListener('change', () => {
+      addImageFiles(fileInput.files);
+      fileInput.value = '';
+    });
+
+    ['dragenter', 'dragover'].forEach((evt) => {
+      dz.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dz.classList.add('is-over');
+      });
+    });
+    dz.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dz.classList.remove('is-over');
+    });
+    dz.addEventListener('drop', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dz.classList.remove('is-over');
+      if (e.dataTransfer && e.dataTransfer.files) addImageFiles(e.dataTransfer.files);
+    });
+    // 避免把图片拖到页面空白处时浏览器直接打开图片
+    window.addEventListener('dragover', (e) => {
+      if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) e.preventDefault();
+    });
+    window.addEventListener('drop', (e) => {
+      if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) e.preventDefault();
+    });
+
+    $('#thumbs').addEventListener('click', (e) => {
+      const removeBtn = e.target.closest('[data-remove]');
+      if (removeBtn) {
+        removeOcrItem(removeBtn.getAttribute('data-remove'));
+        return;
+      }
+      const retryBtn = e.target.closest('[data-retry]');
+      if (retryBtn) retryOcrItem(retryBtn.getAttribute('data-retry'));
+    });
+
+    ta.addEventListener('input', () => {
+      const n = ta.value.length;
+      $('#char-count').textContent = n ? `${n} 字` : '0 字';
+    });
+
+    ta.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        analyze();
+      }
+    });
+
+    $('#btn-analyze').addEventListener('click', analyze);
+
+    $('#btn-clear').addEventListener('click', () => {
+      ta.value = '';
+      $('#char-count').textContent = '0 字';
+      clearError('#error-box');
+      ta.focus();
+    });
+
+    $('#tabs').addEventListener('click', (e) => {
+      const tab = e.target.closest('.tab');
+      if (!tab || tab.disabled) return;
+      const view = tab.dataset.view;
+      if (view === 'dispute') loadDispute();
+      switchView(view);
+    });
+
+    $('#btn-back').addEventListener('click', () => switchView('input'));
+    $('#btn-dispute-back').addEventListener('click', () => switchView('report'));
+    $('#btn-print').addEventListener('click', () => window.print());
+    $('#btn-print-dispute').addEventListener('click', () => window.print());
+
+    $('#btn-to-dispute').addEventListener('click', () => {
+      switchView('dispute');
+      enableTabs();
+      document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('is-active', t.dataset.view === 'dispute'));
+      loadDispute();
+    });
+
+    $('#btn-copy-all').addEventListener('click', (e) => {
+      const text = allScriptsText();
+      if (!text) return toast('请先生成体检报告');
+      copyText(text, e.currentTarget);
+    });
+
+    $('#btn-toggle-source').addEventListener('click', () => {
+      state.sourceMode = state.sourceMode === 'highlight' ? 'plain' : 'highlight';
+      $('#btn-toggle-source').textContent = state.sourceMode === 'highlight' ? '切换纯文本' : '切换高亮';
+      renderSource();
+    });
+
+    // 事件委托：展开 / 复制 / 展开全部
+    document.addEventListener('click', (e) => {
+      const head = e.target.closest('.finding-head');
+      if (head) {
+        head.parentElement.classList.toggle('is-open');
+        return;
+      }
+      const copyBtn = e.target.closest('[data-copy]');
+      if (copyBtn) {
+        copyText(copyBtn.getAttribute('data-copy'), copyBtn);
+        return;
+      }
+      if (e.target.id === 'btn-expand-all') {
+        const items = document.querySelectorAll('.finding');
+        const expand = e.target.textContent === '展开全部';
+        items.forEach((it) => it.classList.toggle('is-open', expand));
+        e.target.textContent = expand ? '收起全部' : '展开全部';
+        return;
+      }
+      if (e.target.id === 'btn-copy-template' && state.dispute) {
+        copyText(state.dispute.template, e.target);
+        return;
+      }
+      if (e.target.id === 'btn-download-template' && state.dispute) {
+        download(`仲裁申请书-${state.dispute.reportId || 'draft'}.txt`, state.dispute.template);
+        return;
+      }
+    });
+
+    $('#btn-download-all').addEventListener('click', () => {
+      if (!state.dispute) return toast('请先进入纠纷模式生成材料');
+      download(`纠纷材料包-${state.dispute.reportId || 'draft'}.txt`, disputeText());
+    });
+
+    // 内置样例
+    $('#samples-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('.sample-btn');
+      if (!btn) return;
+      const idx = Number(btn.dataset.idx);
+      const sample = (state.samples || [])[idx];
+      if (!sample) return;
+      ta.value = sample.text;
+      $('#char-count').textContent = `${sample.text.length} 字`;
+      clearError('#error-box');
+      ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      toast('已载入样例：' + sample.title.slice(0, 18));
+    });
+  }
+
+  async function loadSamples() {
+    try {
+      const res = await fetch('/api/samples');
+      const data = await res.json();
+      if (!data.ok || !data.samples.length) return;
+      state.samples = data.samples;
+      const labels = ['校园地推兼职', '新媒体实习', '中介推荐兼职'];
+      $('#samples-list').innerHTML = data.samples.map((s, i) => `
+        <button class="sample-btn" type="button" data-idx="${i}">${esc(labels[i] || '样例 ' + (i + 1))}</button>`).join('');
+    } catch (err) {
+      // 样例加载失败不影响主流程
+    }
+  }
+
+  bind();
+  loadSamples();
+  checkOcrStatus();
+  $('#contract-text').focus();
+})();
+
+  </script>
+</body>
+</html>

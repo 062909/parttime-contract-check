@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>兼职合同体检 · 大学生兼职/实习合同风险审查</title>
+  <meta name="description" content="粘贴兼职或实习合同、招聘信息，自动生成合同体检报告：标出红线与高风险条款，给出法律依据、修改建议和谈判话术。纯静态页面，规则引擎在浏览器内运行。" />
+  <!-- build:css -->
+  <link rel="stylesheet" href="assets/app.css" />
+  <!-- /build:css -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🩺</text></svg>" />
+  <!-- static-only:start -->
+  <style>
+    .static-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      align-items: center;
+      justify-content: center;
+      padding: 9px 16px;
+      background: #10312b;
+      color: #d8f2e8;
+      font-size: 13px;
+      line-height: 1.5;
+      text-align: center;
+    }
+    .static-bar strong { color: #fff; font-weight: 600; }
+    .static-bar a {
+      color: #7fe0bd;
+      text-decoration: none;
+      border-bottom: 1px dashed rgba(127, 224, 189, 0.6);
+      white-space: nowrap;
+    }
+    .static-bar a:hover { color: #fff; border-bottom-color: #fff; }
+    .static-bar .sep { opacity: 0.35; }
+  </style>
+  <!-- static-only:end -->
+</head>
+<body>
+  <!-- static-only:start -->
+  <div class="static-bar">
+    <span><strong>纯静态版</strong> · 规则引擎在你的浏览器里运行，合同文本不上传任何服务器</span>
+    <span class="sep">|</span>
+    <a href="parttime-contract-check.html" download>下载单文件版（双击即用 · 可离线）</a>
+    <span class="sep">|</span>
+    <a href="https://github.com/062909/parttime-contract-check" target="_blank" rel="noopener">GitHub 仓库</a>
+  </div>
+  <!-- static-only:end -->
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">体</span>
+      <div class="brand-text">
+        <h1>兼职合同体检</h1>
+        <p>OfferCheck · 大学生兼职 / 实习合同风险审查</p>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab is-active" data-view="input">① 录入合同</button>
+      <button class="tab" data-view="report" disabled>② 体检报告</button>
+      <button class="tab" data-view="dispute" disabled>③ 纠纷模式</button>
+    </nav>
+  </header>
+
+  <main class="shell">
+    <!-- ============ 录入 ============ -->
+    <section class="view is-active" id="view-input">
+      <div class="intro">
+        <h2>把合同贴进来，先做一次「体检」</h2>
+        <p>支持粘贴兼职协议、实习协议、劳务协议或招聘信息里的条款描述，也可以<strong>直接上传合同照片 / 截图</strong>（jpg、png、webp），由<strong>浏览器端 OCR</strong> 识别成文字后<strong>先给你核对修改，再开始扫描</strong>。<strong>所有规则比对、报告生成都在你的浏览器里完成，合同文本与图片不会上传任何服务器。</strong></p>
+      </div>
+
+      <div class="editor-card">
+        <div class="upload-panel no-print" id="upload-panel">
+          <div class="drop-zone" id="drop-zone" role="button" tabindex="0" aria-label="上传合同照片或截图">
+            <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp" multiple hidden />
+            <span class="dz-icon" aria-hidden="true">＋</span>
+            <div class="dz-text">
+              <p class="dz-title">把合同照片 / 截图拖到这里，或 <span class="dz-link">点选图片</span></p>
+              <p class="dz-hint">jpg / png / webp · 单张 ≤ 10MB · 最多 6 张，按选择顺序合并成一段文字</p>
+            </div>
+          </div>
+          <div class="ocr-banner" id="ocr-banner" hidden></div>
+          <div class="ocr-progress" id="ocr-progress" hidden aria-live="polite"></div>
+          <div class="thumbs" id="thumbs"></div>
+        </div>
+
+        <div class="editor-head">
+          <label for="contract-text">合同 / 招聘信息原文（可编辑）</label>
+          <span class="counter" id="char-count">0 字</span>
+        </div>
+        <textarea id="contract-text" spellcheck="false" placeholder="在这里粘贴合同全文，或招聘信息中关于薪资、押金、试用期、加班的描述……&#10;&#10;例如：&#10;三、乙方入职时须缴纳工服押金 200 元，押金在离职时退还。&#10;六、乙方迟到 10 分钟以上每次罚款 50 元。"></textarea>
+
+        <div class="samples" id="samples">
+          <span class="samples-label">没有现成合同？试试内置样例：</span>
+          <div class="samples-list" id="samples-list"></div>
+        </div>
+
+        <div class="editor-actions">
+          <button class="btn btn-ghost" id="btn-clear">清空</button>
+          <button class="btn btn-primary" id="btn-analyze">
+            <span class="btn-label">开始体检</span>
+            <span class="btn-loading" hidden>正在比对 25 条规则…</span>
+          </button>
+        </div>
+        <div class="error-box" id="error-box" hidden></div>
+      </div>
+
+      <div class="hint-grid">
+        <div class="hint">
+          <h3>这版能查什么</h3>
+          <p>押金收费、扣证件、试用期无薪或超长、薪资模糊、不签书面协议、放弃社保、工伤自负、迟到罚款、离职扣薪、竞业限制、肖像与版权条款、自动续约、口头承诺、中介费、强制加班、违约金、单方调岗等 25 类。</p>
+        </div>
+        <div class="hint">
+          <h3>图片识别说明</h3>
+          <p>使用浏览器端 Tesseract.js（chi_sim + eng）识别，不调用付费接口。识别引擎脚本随本站提供，中英文语言包在<strong>第一次上传图片时</strong>才从 CDN 下载并缓存，因此纯文字功能完全离线可用。手写体、严重反光或倾斜的照片可能识别不出字，会给出明确提示，可换图重试或直接手打。</p>
+        </div>
+        <div class="hint">
+          <h3>适用边界</h3>
+          <p>大学生勤工助学多数情形不认定为劳动关系（劳部发〔1995〕309 号第 12 条），报告中的劳动法条文按「参照适用」理解。规则匹配可能漏判，重大纠纷请咨询 12348 法律援助。</p>
+        </div>
+        <div class="hint">
+          <h3>隐私</h3>
+          <p>纯前端运行：没有后端、没有数据库、没有访问日志，合同文本只存在于当前页面的内存里，刷新或关闭即清除。图片也同样只在本地参与识别。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 报告 ============ -->
+    <section class="view" id="view-report">
+      <div class="report-toolbar no-print">
+        <button class="btn btn-ghost" id="btn-back">← 返回修改</button>
+        <div class="spacer"></div>
+        <button class="btn btn-ghost" id="btn-copy-all">复制全部话术</button>
+        <button class="btn btn-ghost" id="btn-print">打印 / 存为 PDF</button>
+        <button class="btn btn-primary" id="btn-to-dispute">进入纠纷模式 →</button>
+      </div>
+
+      <article class="sheet" id="report-sheet">
+        <div class="sheet-head">
+          <div class="sheet-title">
+            <p class="kicker">合同体检报告 · CONTRACT CHECKUP</p>
+            <h2>兼职 / 实习合同风险体检单</h2>
+            <p class="meta-line" id="report-meta"></p>
+          </div>
+          <div class="score-block">
+            <div class="score-ring" id="score-ring">
+              <span class="score-num" id="score-num">--</span>
+              <span class="score-unit">分</span>
+            </div>
+            <div class="grade-stamp" id="grade-stamp">--</div>
+          </div>
+        </div>
+
+        <div class="stat-row" id="stat-row"></div>
+        <div class="verdict" id="verdict"></div>
+
+        <div class="notes" id="report-notes"></div>
+
+        <h3 class="section-title">一、风险条款明细<span class="section-sub" id="detail-sub"></span></h3>
+        <div class="findings" id="findings"></div>
+
+        <h3 class="section-title">二、原文对照<span class="section-sub">高亮处即命中的风险语句</span></h3>
+        <div class="source-tools no-print">
+          <button class="btn btn-mini" id="btn-toggle-source">切换纯文本</button>
+        </div>
+        <pre class="source-text" id="source-text"></pre>
+
+        <div class="sheet-foot">
+          <p>本报告由浏览器内规则引擎自动生成，共比对 25 条风险规则。报告不构成法律意见；条文号标注「需人工确认」的，请以官方发布文本为准。</p>
+          <p class="sign">体检机构：OfferCheck 规则引擎 ｜ 报告编号 <span id="report-id">--</span></p>
+        </div>
+      </article>
+    </section>
+
+    <!-- ============ 纠纷 ============ -->
+    <section class="view" id="view-dispute">
+      <div class="report-toolbar no-print">
+        <button class="btn btn-ghost" id="btn-dispute-back">← 回到报告</button>
+        <div class="spacer"></div>
+        <button class="btn btn-ghost" id="btn-download-all">下载全套材料</button>
+        <button class="btn btn-ghost" id="btn-print-dispute">打印 / 存为 PDF</button>
+      </div>
+
+      <div class="error-box" id="dispute-error" hidden></div>
+      <div id="dispute-body"></div>
+    </section>
+  </main>
+
+  <footer class="foot no-print">
+    <span>兼职合同体检 · 纯静态版</span>
+    <span>规则引擎在浏览器运行 · 25 条规则 · 不存储、不上传合同文本</span>
+  </footer>
+
+  <div class="toast" id="toast" hidden></div>
+  <!-- build:js -->
+  <script src="assets/engine-bundle.js"></script>
+  <script src="assets/samples.js"></script>
+  <script src="assets/local-api.js"></script>
+  <script src="assets/app.js"></script>
+  <!-- /build:js -->
+</body>
+</html>
