@@ -229,6 +229,10 @@
             <div class="block-label">法律依据</div>
             <div class="basis-list">${basis}</div>
           </div>
+          ${f.applicability ? `<div class="block">
+            <div class="block-label">适用说明</div>
+            <div class="scope">${esc(f.applicability)}</div>
+          </div>` : ''}
           <div class="block">
             <div class="block-label">修改建议</div>
             <div class="fix">${esc(f.fix)}</div>

@@ -93,6 +93,29 @@ check('法律依据均引用公开法规名称', () => {
   const confirmCount = RULES.reduce((n, r) => n + r.basis.filter((b) => b.confirm).length, 0);
   return `含 ${confirmCount} 处「需人工确认」标注`;
 });
+check('每条规则都有适用说明（身份前提）', () => {
+  const bad = RULES.filter((r) => !r.applicability || r.applicability.length < 20);
+  assert(!bad.length, `缺适用说明：${bad.map((r) => r.id).join(', ')}`);
+  const withScope = RULES.filter((r) => /劳动关系/.test(r.applicability)).length;
+  return `${RULES.length} 条均含身份说明（含劳动关系口径 ${withScope} 条）`;
+});
+check('P0 三处依据修正到位', () => {
+  const waive = RULES.find((r) => r.id === 'waive_social_insurance');
+  const refund = RULES.find((r) => r.id === 'deposit_refund_harsh');
+  const written = RULES.find((r) => r.id === 'no_written_contract');
+  assert(/非全日制/.test(waive.explain) && /工伤保险为强制底线/.test(waive.applicability), '放弃社保未区分身份');
+  assert(waive.basis.some((b) => /第三十三条/.test(b.code)), '放弃社保缺工伤保险强制依据');
+  assert(!refund.basis.some((b) => /工资支付暂行规定/.test(b.code)), '押金退还仍误引工资支付规定');
+  assert(refund.basis.some((b) => /第五百六十六条/.test(b.code)) && refund.basis.some((b) => /第九百八十五条/.test(b.code)), '押金退还缺返还/不当得利依据');
+  assert(written.basis.some((b) => /第六十九条/.test(b.code)), '不签书面协议缺非全日制口头协议条款');
+  assert(/二倍工资规则一般不适用/.test(written.explain), '未说明非全日制二倍工资口径');
+  return 'R10 / R21 / R09 均已修正';
+});
+check('已核实的条文不再标注需人工确认', () => {
+  const confirm = RULES.reduce((n, r) => n + r.basis.filter((b) => b.confirm).length, 0);
+  assert(confirm === 0, `仍有 ${confirm} 处 confirm 标记`);
+  return '0 处';
+});
 
 // ---------- 2. 三份测试合同 ----------
 console.log('\n\x1b[1m[2] 测试合同命中\x1b[0m');
@@ -124,6 +147,7 @@ FIXTURES.forEach((fx) => {
     report.findings.forEach((f) => {
       assert(f.explain.length > 20, `${f.id} 解释过短`);
       assert(f.basis.length > 0, `${f.id} 缺依据`);
+      assert(f.applicability && f.applicability.length > 20, `${f.id} 缺适用说明`);
       assert(f.fix.length > 10, `${f.id} 缺修改建议`);
       assert(f.script.length > 20, `${f.id} 缺话术`);
     });
@@ -229,6 +253,11 @@ check('扣发工资 / 扣除劳务费 → 高风险', () => {
 check('合法代扣（个税 / 社保 / 法院判决）不报', () => {
   const got = idsOf('甲方依法代扣个人所得税、社会保险费后发放工资。');
   assert(!got.includes('wage_deduct'), `误报：${got.join(', ')}`);
+  return '正确放行';
+});
+check('「次月 10 日发放上月工资」属合法发薪安排，不报压工资', () => {
+  const got = idsOf('乙方报酬于次月 10 日发放上月工资，遇节假日提前至最近工作日。');
+  assert(!got.includes('wage_withhold'), `误报：${got.join(', ')}`);
   return '正确放行';
 });
 check('离职须经甲方同意 → 高风险', () => {

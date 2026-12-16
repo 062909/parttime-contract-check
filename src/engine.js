@@ -267,6 +267,7 @@ function analyze(text, options = {}) {
       position: snippets[0].start,
       snippets,
       explain: rule.explain,
+      applicability: rule.applicability || '',
       basis: rule.basis || [],
       fix: rule.fix,
       script: rule.script,

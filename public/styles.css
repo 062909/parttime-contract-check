@@ -450,6 +450,7 @@ textarea::placeholder { color: #b7b2a6; }
   padding: 6px 10px; border-radius: 2px;
 }
 .explain { font-size: 13.8px; color: #3f444b; }
+.scope { font-size: 13.2px; color: #4a4f57; line-height: 1.75; }
 .basis-list { display: flex; flex-direction: column; gap: 8px; }
 .basis {
   font-size: 13px;
@@ -637,7 +638,7 @@ pre.template {
   .block { margin-top: 7px; break-inside: avoid; page-break-inside: avoid; }
   .block-label { font-size: 8pt; margin-bottom: 3px; }
   .snippet { font-size: 9.8pt; padding: 6px 9px; margin-bottom: 5px; }
-  .explain, .fix { font-size: 9.8pt; line-height: 1.62; }
+  .explain, .fix, .scope { font-size: 9.8pt; line-height: 1.62; }
   .basis { font-size: 9.4pt; }
   .basis-quote { font-size: 9.2pt; line-height: 1.55; }
   .script-box { font-size: 9.6pt; line-height: 1.62; padding: 9px 11px; }
