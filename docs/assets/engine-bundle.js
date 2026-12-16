@@ -1314,6 +1314,6 @@ module.exports = { buildDispute, CHANNELS };
     analyze: engine.analyze,
     buildDispute: dispute.buildDispute,
     LEVEL_META: engine.LEVEL_META,
-    version: '2026-12-15'
+    version: '2026-12-16'
   };
 })(typeof window !== 'undefined' ? window : this);

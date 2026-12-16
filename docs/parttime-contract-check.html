@@ -784,6 +784,26 @@ pre.template {
   line-height: 1.55;
 }
 
+/* ================= .docx 读取状态 ================= */
+
+.docx-status {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--good);
+  border-radius: 2px;
+  background: #fffefa;
+  font-size: 12.6px;
+  line-height: 1.7;
+  color: #3f444b;
+  overflow-wrap: anywhere;
+}
+.docx-status .docx-err {
+  display: inline-block;
+  color: var(--red);
+  font-weight: 600;
+}
+
 /* ================= 报告区导航 ================= */
 
 .rep-nav {
@@ -1196,11 +1216,11 @@ pre.template {
       <div class="editor-card">
         <div class="upload-panel no-print" id="upload-panel">
           <div class="drop-zone" id="drop-zone" role="button" tabindex="0" aria-label="上传合同照片或截图">
-            <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp" multiple hidden />
+            <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp,.docx,.doc" multiple hidden />
             <span class="dz-icon" aria-hidden="true">＋</span>
             <div class="dz-text">
-              <p class="dz-title">把合同照片 / 截图拖到这里，或 <span class="dz-link">点选图片</span></p>
-              <p class="dz-hint">jpg / png / webp · 单张 ≤ 10MB · 最多 6 张，按选择顺序合并成一段文字</p>
+              <p class="dz-title">把合同照片、截图或 <strong>.docx</strong> 拖到这里，或 <span class="dz-link">点选文件</span></p>
+              <p class="dz-hint">图片 jpg / png / webp（单张 ≤ 10MB，最多 6 张）· Word 文件 .docx 直接读取正文 · .doc 请先另存为 .docx</p>
             </div>
           </div>
           <div class="ocr-banner" id="ocr-banner" hidden></div>
@@ -2634,7 +2654,7 @@ module.exports = { buildDispute, CHANNELS };
     analyze: engine.analyze,
     buildDispute: dispute.buildDispute,
     LEVEL_META: engine.LEVEL_META,
-    version: '2026-12-15'
+    version: '2026-12-16'
   };
 })(typeof window !== 'undefined' ? window : this);
 
@@ -4263,6 +4283,312 @@ window.OFFERCHECK_SAMPLES = [
     syncExpandButtons();
   }
 
+  /* ---------------- 4.5 .docx 本地读取（ZIP + DecompressionStream + DOMParser） ---------------- */
+
+  var DOCX_MAX_MB = 20;
+  var W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+
+  function DocxError(message) {
+    this.name = 'DocxError';
+    this.message = message;
+  }
+  DocxError.prototype = Object.create(Error.prototype);
+
+  function bytesOf(buf) {
+    return new Uint8Array(buf);
+  }
+
+  function startsWith(buf, bytes) {
+    var view = bytesOf(buf);
+    if (view.length < bytes.length) return false;
+    for (var i = 0; i < bytes.length; i += 1) if (view[i] !== bytes[i]) return false;
+    return true;
+  }
+
+  var isZip = function (buf) { return startsWith(buf, [0x50, 0x4b, 0x03, 0x04]); };
+  var isOle = function (buf) { return startsWith(buf, [0xd0, 0xcf, 0x11, 0xe0]); };
+
+  /** 读 ZIP 中央目录，返回 文件名 → 条目 */
+  function readZipEntries(buf) {
+    var view = bytesOf(buf);
+    var dv = new DataView(view.buffer, view.byteOffset, view.byteLength);
+    var eocd = -1;
+    var min = Math.max(0, view.byteLength - 65558);
+    for (var i = view.byteLength - 22; i >= min; i -= 1) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new DocxError('这个文件不是有效的 .docx（ZIP 结构损坏），请用 Word / WPS 重新导出后再试');
+
+    var count = dv.getUint16(eocd + 10, true);
+    var off = dv.getUint32(eocd + 16, true);
+    var entries = {};
+    var decoder = new TextDecoder('utf-8');
+
+    for (var n = 0; n < count; n += 1) {
+      if (off + 46 > view.byteLength || dv.getUint32(off, true) !== 0x02014b50) {
+        throw new DocxError('这个 .docx 的 ZIP 目录已损坏，请在 Word / WPS 里重新保存后重试');
+      }
+      var method = dv.getUint16(off + 10, true);
+      var compSize = dv.getUint32(off + 20, true);
+      var nameLen = dv.getUint16(off + 28, true);
+      var extraLen = dv.getUint16(off + 30, true);
+      var commentLen = dv.getUint16(off + 32, true);
+      var localOff = dv.getUint32(off + 42, true);
+      var name = decoder.decode(view.subarray(off + 46, off + 46 + nameLen));
+      entries[name] = { method: method, compSize: compSize, localOff: localOff };
+      off += 46 + nameLen + extraLen + commentLen;
+    }
+    return entries;
+  }
+
+  function zipEntryData(buf, entry) {
+    var view = bytesOf(buf);
+    var dv = new DataView(view.buffer, view.byteOffset, view.byteLength);
+    if (dv.getUint32(entry.localOff, true) !== 0x04034b50) {
+      throw new DocxError('这个 .docx 的文件头损坏，请重新导出后再试');
+    }
+    var nameLen = dv.getUint16(entry.localOff + 26, true);
+    var extraLen = dv.getUint16(entry.localOff + 28, true);
+    var start = entry.localOff + 30 + nameLen + extraLen;
+    return view.subarray(start, start + entry.compSize);
+  }
+
+  function inflateRaw(bytes) {
+    if (typeof DecompressionStream !== 'function') {
+      return Promise.reject(new DocxError('当前浏览器不支持解压 .docx，请换用较新的 Chrome / Edge / Safari'));
+    }
+    var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Response(stream).arrayBuffer().then(function (buf) {
+      return new Uint8Array(buf);
+    }, function () {
+      throw new DocxError('这个 .docx 解压失败，文件可能已损坏或被加密');
+    });
+  }
+
+  /** 段落取文本：w:t 文本、w:tab 制表、w:br 换行，跳过 w:del / w:delText 删除内容 */
+  function paragraphText(node) {
+    var out = '';
+    (function walk(parent) {
+      var children = parent.childNodes;
+      for (var i = 0; i < children.length; i += 1) {
+        var child = children[i];
+        if (child.nodeType !== 1) continue;
+        var ln = child.localName;
+        if (ln === 'del' || ln === 'moveFrom') continue;
+        if (ln === 'delText' || ln === 'instrText') continue;
+        if (ln === 'pPr' || ln === 'rPr' || ln === 'sectPr') continue;
+        if (ln === 't') { out += child.textContent; continue; }
+        if (ln === 'tab') { out += '\t'; continue; }
+        if (ln === 'br' || ln === 'cr') { out += '\n'; continue; }
+        walk(child);
+      }
+    })(node);
+    return out;
+  }
+
+  function tableText(tbl) {
+    var lines = [];
+    var rows = tbl.getElementsByTagNameNS(W_NS, 'tr');
+    for (var r = 0; r < rows.length; r += 1) {
+      var cells = rows[r].getElementsByTagNameNS(W_NS, 'tc');
+      var parts = [];
+      for (var c = 0; c < cells.length; c += 1) {
+        var ps = cells[c].getElementsByTagNameNS(W_NS, 'p');
+        var cell = [];
+        for (var p = 0; p < ps.length; p += 1) cell.push(paragraphText(ps[p]));
+        parts.push(cell.join(' ').trim());
+      }
+      lines.push(parts.join(' | '));
+    }
+    return lines.join('\n');
+  }
+
+  function documentXmlToText(xmlString) {
+    var parsed = new DOMParser().parseFromString(xmlString, 'application/xml');
+    if (parsed.getElementsByTagName('parsererror').length) {
+      throw new DocxError('这个 .docx 的正文 XML 解析失败，文件可能已损坏');
+    }
+    var bodies = parsed.getElementsByTagNameNS(W_NS, 'body');
+    if (!bodies.length) throw new DocxError('这个 .docx 里没有找到正文（word/document.xml）');
+
+    var body = bodies[0];
+    var out = [];
+    for (var i = 0; i < body.childNodes.length; i += 1) {
+      var node = body.childNodes[i];
+      if (node.nodeType !== 1) continue;
+      if (node.localName === 'p') { out.push(paragraphText(node)); continue; }
+      if (node.localName === 'tbl') { out.push(tableText(node)); continue; }
+    }
+
+    var text = out.join('\n')
+      .replace(/\r\n?/g, '\n')
+      .replace(/[ \u00a0]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+
+    if (text.replace(/[\s\p{P}\p{S}]/gu, '').length < 2) {
+      throw new DocxError('这个 .docx 里没有提取到文字（可能是扫描图片拼成的文档），可以截图后用图片识别');
+    }
+    return text;
+  }
+
+  /** 读取 .docx 正文；失败抛出 DocxError（message 直接用于界面提示） */
+  function readDocxFile(file) {
+    if (file.size > DOCX_MAX_MB * 1024 * 1024) {
+      return Promise.reject(new DocxError('文件超过 ' + DOCX_MAX_MB + 'MB，请拆分或压缩后再上传'));
+    }
+    return file.arrayBuffer().then(function (buf) {
+      if (isOle(buf)) {
+        return Promise.reject(new DocxError('这个文件其实是旧版 .doc 或被加密的 Word 文档，浏览器无法读取。请用 Word / WPS 另存为 .docx，或直接复制文字 / 截图识别'));
+      }
+      if (!isZip(buf)) {
+        return Promise.reject(new DocxError('这个文件不是有效的 .docx（缺少 ZIP 结构），请确认后缀名后重新导出'));
+      }
+
+      var entries = readZipEntries(buf);
+      var target = entries['word/document.xml'];
+      if (!target) {
+        return Promise.reject(new DocxError('这个 .docx 里没有找到正文（word/document.xml），可能不是 Word 文档或已损坏'));
+      }
+
+      var raw = zipEntryData(buf, target);
+      var dataPromise = target.method === 0 ? Promise.resolve(raw) : inflateRaw(raw);
+      return dataPromise.then(function (bytes) {
+        return documentXmlToText(new TextDecoder('utf-8').decode(bytes));
+      });
+    });
+  }
+
+  /* ---- 上传入口整合：.docx / .doc / 图片共存 ---- */
+
+  function docxStatusEl() {
+    var el = $('#docx-status');
+    if (el) return el;
+    var panel = $('#upload-panel');
+    if (!panel) return null;
+    el = doc.createElement('div');
+    el.id = 'docx-status';
+    el.className = 'docx-status';
+    el.setAttribute('aria-live', 'polite');
+    el.hidden = true;
+    var anchor = $('#ocr-progress');
+    if (anchor && anchor.parentNode === panel) panel.insertBefore(el, anchor.nextSibling);
+    else panel.appendChild(el);
+    return el;
+  }
+
+  function showDocStatus(html) {
+    var el = docxStatusEl();
+    if (!el) return;
+    el.hidden = false;
+    el.innerHTML = html;
+  }
+
+  function appendDocxText(text) {
+    var ta = $('#contract-text');
+    if (!ta) return;
+    var current = ta.value.replace(/\s+$/, '');
+    ta.value = current ? current + '\n\n' + text : text;
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function docKind(file) {
+    var name = (file.name || '').toLowerCase();
+    if (name.endsWith('.docx')) return 'docx';
+    if (name.endsWith('.doc')) return 'doc';
+    return 'other';
+  }
+
+  function handleDocs(files) {
+    var docs = files.filter(function (f) { return docKind(f) !== 'other'; });
+    if (!docs.length) return;
+
+    var lines = [];
+    var total = docs.length;
+
+    function run(i) {
+      if (i >= total) {
+        showDocStatus(lines.join('<br>'));
+        return;
+      }
+      var file = docs[i];
+      showDocStatus(lines.concat('正在读取第 ' + (i + 1) + '/' + total + ' 个文件：' + esc(file.name)).join('<br>'));
+
+      var promise;
+      if (docKind(file) === 'doc') {
+        promise = Promise.reject(new DocxError('旧版 .doc 浏览器无法读取，请用 Word / WPS 另存为 .docx，或复制文字 / 截图识别'));
+      } else {
+        promise = readDocxFile(file);
+      }
+
+      promise.then(function (text) {
+        appendDocxText(text);
+        lines.push('✓ ' + esc(file.name) + '：读取成功，' + text.replace(/\s/g, '').length + ' 字，已填入文本框（未自动扫描）');
+        run(i + 1);
+      }, function (err) {
+        var msg = (err && err.message) || '读取失败，请重试';
+        lines.push('<span class="docx-err">✕ ' + esc(file.name) + '：' + esc(msg) + '</span>');
+        run(i + 1);
+      });
+    }
+
+    run(0);
+  }
+
+  function splitFiles(fileList) {
+    var all = Array.prototype.slice.call(fileList || []);
+    var images = [];
+    var docs = [];
+    all.forEach(function (f) {
+      if (docKind(f) !== 'other') docs.push(f);
+      else images.push(f);
+    });
+    return { images: images, docs: docs };
+  }
+
+  function bindDocxUpload() {
+    var input = $('#file-input');
+    var zone = $('#drop-zone');
+    if (!input || !zone) return;
+
+    if (input.getAttribute('accept') !== 'image/png,image/jpeg,image/webp,.docx,.doc') {
+      input.setAttribute('accept', 'image/png,image/jpeg,image/webp,.docx,.doc');
+    }
+
+    /* 文件选择：把 .docx / .doc 摘出来，其余图片原样交给现有 OCR 流程 */
+    input.addEventListener('change', function () {
+      var parts = splitFiles(input.files);
+      if (!parts.docs.length) return;
+
+      var dt = new DataTransfer();
+      parts.images.forEach(function (f) { dt.items.add(f); });
+      input.files = dt.files;
+      handleDocs(parts.docs);
+    }, true);
+
+    /* 拖拽：自己拆包，再把图片用合成事件交回现有逻辑 */
+    zone.addEventListener('drop', function (e) {
+      if (e.__docSplit) return;
+      var dtIn = e.dataTransfer;
+      if (!dtIn || !dtIn.files || !dtIn.files.length) return;
+      var parts = splitFiles(dtIn.files);
+      if (!parts.docs.length) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      zone.classList.remove('is-over');
+      handleDocs(parts.docs);
+
+      if (parts.images.length) {
+        var dt = new DataTransfer();
+        parts.images.forEach(function (f) { dt.items.add(f); });
+        var synthetic = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt });
+        synthetic.__docSplit = true;
+        zone.dispatchEvent(synthetic);
+      }
+    }, true);
+  }
+
   /* ---------------- 5. 仲裁申请书：文档式预览 + .doc / .docx ---------------- */
 
   var ARB_HEADINGS = ['仲裁请求', '事实与理由'];
@@ -4766,6 +5092,7 @@ window.OFFERCHECK_SAMPLES = [
   function init() {
     trackTopbar();
     bindDemo();
+    bindDocxUpload();
     refreshReport();
     bindCollapse();
     observeReport();
