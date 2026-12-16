@@ -7,7 +7,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const { analyze } = require('./src/engine');
+const { analyze, RULES } = require('./src/engine');
 const { buildDispute } = require('./src/dispute');
 const ocr = require('./src/ocr');
 
@@ -143,7 +143,7 @@ const server = http.createServer(async (req, res) => {
   const pathname = url.pathname;
 
   if (pathname === '/api/health') {
-    return json(res, 200, { ok: true, service: 'parttime-contract-check', rules: 25, uptime: process.uptime() });
+    return json(res, 200, { ok: true, service: 'parttime-contract-check', rules: RULES.length, uptime: process.uptime() });
   }
 
   if (pathname === '/api/samples' && req.method === 'GET') {
@@ -267,7 +267,7 @@ server.listen(PORT, HOST, () => {
   console.log('  兼职合同风险审查 · MVP 已启动');
   console.log(`  本机访问： http://localhost:${shownPort}`);
   console.log(`  监听地址： ${HOST}:${shownPort}`);
-  console.log('  规则库：25 条 | 文本仅内存处理，不落盘');
+  console.log('  规则库：' + RULES.length + ' 条 | 文本仅内存处理，不落盘');
   console.log(
     ocrStatus.available
       ? `  图片识别：可用（${ocrStatus.engine}，${ocrStatus.langs.join('+')}）`

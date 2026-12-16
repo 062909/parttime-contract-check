@@ -73,6 +73,75 @@ function matchPatterns(text, patterns, limit = 3) {
   return hits.sort((a, b) => a.start - b.start);
 }
 
+/**
+ * 命中所在的分句 / 句子上下文
+ * - 句子边界：。；！？换行
+ * - 分句边界：，、,；; 以及「但 / 但是 / 然而 / 不过 / 同时」
+ * 这样「不得收取押金，但乙方需缴纳保证金」的后半句仍会被单独判定
+ */
+function hitContext(text, hit) {
+  const { start, end } = hit;
+  let s = start;
+  while (s > 0 && !/[。；！？\n]/.test(text[s - 1])) s -= 1;
+  let e = end;
+  while (e < text.length && !/[。；！？\n]/.test(text[e])) e += 1;
+  const sentence = text.slice(s, e);
+
+  const re = /[，,；;]|但是|但|然而|不过|同时/g;
+  let cursor = 0;
+  let m;
+  const parts = [];
+  while ((m = re.exec(sentence)) !== null) {
+    parts.push([cursor, m.index]);
+    cursor = m.index + m[0].length;
+  }
+  parts.push([cursor, sentence.length]);
+
+  const abs = start - s;
+  for (const [a, b] of parts) {
+    if (abs >= a && abs <= b) {
+      return {
+        text,
+        start,
+        end,
+        hitText: text.slice(start, end),
+        sentence,
+        clause: sentence.slice(a, b),
+        before: sentence.slice(a, Math.max(a, abs)),
+        after: sentence.slice(Math.max(a, abs), b),
+      };
+    }
+  }
+  return {
+    text, start, end, hitText: text.slice(start, end), sentence, clause: sentence, before: '', after: sentence,
+  };
+}
+
+/** 禁止性语境词：命中点之前出现即视为「保护性条款」，不报风险 */
+const PROHIBIT = /(不得|禁止|严禁|不应|不允许|不可|不能|不收取|不予收取|无需|无须|免收|不收|免交|不要求)/;
+
+/**
+ * 把「禁止性分句」替换成等长空格，供保护性规则匹配
+ * - 分句边界：，、,；;。！？换行，以及 但/但是/然而/不过/同时/且
+ * - 用等长空格替换，命中偏移与原文完全对应
+ * - 「不得收取押金，但乙方需缴纳保证金」只会屏蔽前半句，后半句照常命中
+ */
+const CLAUSE_TOKEN = /([，,；;。！？\n]|但是|但|然而|不过|同时|且)/;
+
+function maskProhibitiveClauses(text) {
+  const parts = text.split(CLAUSE_TOKEN);
+  let out = '';
+  for (let i = 0; i < parts.length; i += 1) {
+    const part = parts[i];
+    if (i % 2 === 1) { out += part; continue; } /* 分隔符原样保留 */
+    out += PROHIBIT.test(part) ? ' '.repeat(part.length) : part;
+  }
+  return out;
+}
+
+/** 允许把命中丢掉的两条规则共用同一条句子时只报一次（保留更具体的一条） */
+const DEDUPE_PAIRS = [['injury_self_bear', 'waive_social_insurance']];
+
 /** 试用期是否超长 */
 function checkProbation(text) {
   const keywordRe = /(试用期|试岗期|试工期|见习期|考察期)/g;
@@ -165,13 +234,24 @@ function analyze(text, options = {}) {
   const findings = [];
 
   for (const rule of RULES) {
+    /* 保护性规则先在「屏蔽禁止性分句」的文本上匹配，避免把法条告知当成风险 */
+    const scanText = rule.prohibitive ? maskProhibitiveClauses(source) : source;
     const rawHits = rule.check
       ? CUSTOM_CHECKS[rule.check](source)
-      : matchPatterns(source, rule.patterns);
+      : matchPatterns(scanText, rule.patterns);
 
-    if (!rawHits.length) continue;
+    /* 保护性条款过滤：禁止性语境（不得 / 禁止 / 严禁 / 无需…）在命中点之前出现时跳过；
+       规则也可自定义 filter 做更细的判断（例如非全日制口头协议的法定说明） */
+    const keptHits = rawHits.filter((h) => {
+      const ctx = hitContext(source, h);
+      if (rule.prohibitive && PROHIBIT.test(ctx.before)) return false;
+      if (rule.filter && rule.filter(ctx)) return false;
+      return true;
+    });
 
-    const snippets = rawHits.slice(0, 3).map((h) => {
+    if (!keptHits.length) continue;
+
+    const snippets = keptHits.slice(0, 3).map((h) => {
       const s = expandToSentence(source, h.start, h.end);
       const hitStart = Math.max(0, Math.min(s.text.length, h.start - s.start));
       const hitEnd = Math.max(hitStart, Math.min(s.text.length, h.end - s.start));
@@ -195,6 +275,15 @@ function analyze(text, options = {}) {
       claimKey: rule.claimKey || '',
     });
   }
+
+  // 同一句同时涉及社保与工伤时只报一条（保留更具体、更严重的工伤免责）
+  DEDUPE_PAIRS.forEach(([keepId, dropId]) => {
+    const keep = findings.find((f) => f.id === keepId);
+    const drop = findings.find((f) => f.id === dropId);
+    if (!keep || !drop) return;
+    const overlap = keep.snippets.some((k) => drop.snippets.some((d) => k.start === d.start));
+    if (overlap) findings.splice(findings.indexOf(drop), 1);
+  });
 
   // 排序：等级优先，其次按原文位置
   const levelOrder = { red: 0, high: 1, notice: 2 };
@@ -255,10 +344,10 @@ function reportId(source) {
 
 function defaultNotes() {
   return [
-    '本报告由本地规则引擎生成（25 条规则），不上传、不保存你的合同文本，关闭页面即清除。',
+    '本报告由本地规则引擎生成（' + RULES.length + ' 条规则），不上传、不保存你的合同文本，关闭页面即清除。',
     '大学生兼职、勤工助学在多数情形下不认定为劳动关系（劳部发〔1995〕309 号第 12 条），报告中的劳动法条文按「参照适用」理解；实习协议可同时参照《职业学校学生实习管理规定》。',
     '规则匹配可能存在漏判或误判，标注「需人工确认」的条文号请以官方发布文本为准。本报告不构成法律意见，重大金额或人身伤害纠纷建议咨询当地法律援助中心（12348）。',
   ];
 }
 
-module.exports = { analyze, LEVEL_META, expandToSentence, toInt, RULES };
+module.exports = { analyze, LEVEL_META, expandToSentence, hitContext, toInt, RULES };

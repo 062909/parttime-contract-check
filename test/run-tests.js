@@ -59,9 +59,15 @@ function assert(cond, message) {
 
 // ---------- 1. 规则库自检 ----------
 console.log('\n\x1b[1m[1] 规则库结构\x1b[0m');
-check(`规则数量为 25 条`, () => {
-  assert(RULES.length === 25, `实际 ${RULES.length} 条`);
+check(`规则数量为 27 条`, () => {
+  assert(RULES.length === 27, `实际 ${RULES.length} 条`);
   return `${RULES.length} 条`;
+});
+check('分级统计为 红线 8 / 高风险 16 / 注意 3', () => {
+  const counts = { red: 0, high: 0, notice: 0 };
+  RULES.forEach((r) => { counts[r.level] += 1; });
+  assert(counts.red === 8 && counts.high === 16 && counts.notice === 3, JSON.stringify(counts));
+  return `红线 ${counts.red} / 高风险 ${counts.high} / 注意 ${counts.notice}`;
 });
 check('规则 id 唯一且等级合法', () => {
   const ids = new Set();
@@ -164,8 +170,83 @@ check('规范兼职协议不应命中红线', () => {
   return `评分 ${r.meta.score}，等级 ${r.meta.grade}，命中 ${r.findings.length} 条`;
 });
 
-// ---------- 5. 纠纷模式 ----------
-console.log('\n\x1b[1m[5] 纠纷模式\x1b[0m');
+// ---------- 5. 规则边界：否定语境 / 收费 / 扣款 / 离职 ----------
+console.log('\n\x1b[1m[5] 规则边界与否定语境\x1b[0m');
+
+const idsOf = (text) => analyze(text).findings.map((f) => f.id);
+
+check('保护性条款不报：不得扣押证件 / 不得收取押金 / 不得收培训费', () => {
+  const got = idsOf('甲方不得扣押乙方的身份证、学生证等证件。甲方不得收取押金，也不得收取培训费。');
+  const bad = got.filter((id) => ['id_card', 'deposit', 'training_fee'].includes(id));
+  assert(!bad.length, `误报：${bad.join(', ')}`);
+  return '0 条误报';
+});
+check('不得收取押金，但乙方需缴纳保证金 → 后半句仍报', () => {
+  const got = idsOf('不得收取押金，但乙方需缴纳保证金 500 元。');
+  assert(got.includes('deposit'), `漏检真实风险：${got.join(', ')}`);
+  return '仅报后半句';
+});
+check('真实收费条款仍报：押金 / 培训费 / 服装费', () => {
+  assert(idsOf('乙方入职时需缴纳押金 500 元。').includes('deposit'), '押金漏检');
+  assert(idsOf('乙方须自费参加岗前培训，培训费 800 元。').includes('training_fee'), '培训费漏检');
+  assert(idsOf('甲方收取服装费 300 元。').includes('uniform_fee'), '服装费漏检');
+  return '3 类收费均命中';
+});
+check('非全日制「可以订立口头协议」属于法定说明，不报', () => {
+  const got = idsOf('非全日制用工，双方当事人可以订立口头协议。');
+  assert(!got.includes('no_written_contract'), `误报：${got.join(', ')}`);
+  return '正确放行';
+});
+check('同一合同另有「约定不签书面合同」仍按真实风险报', () => {
+  const got = idsOf('非全日制用工双方当事人可以订立口头协议。双方约定不签书面合同。');
+  assert(got.includes('no_written_contract'), `漏检：${got.join(', ')}`);
+  return '仅报真实条款';
+});
+check('中介罚则（不得请求服务费）不报', () => {
+  const got = idsOf('中介人故意隐瞒与订立合同有关的重要事实，不得请求支付服务费。');
+  assert(!got.includes('agency_fee'), `误报：${got.join(', ')}`);
+  return '正确放行';
+});
+check('求职者向中介缴纳服务费仍报', () => {
+  const got = idsOf('乙方需向人力资源公司缴纳服务费 300 元。');
+  assert(got.includes('agency_fee'), `漏检：${got.join(', ')}`);
+  return '已命中';
+});
+check('社保与工伤一并放弃只报一条（保留更具体的工伤）', () => {
+  const got = idsOf('乙方不得向甲方主张劳动合同相关权利，包括但不限于要求交纳社保、主张工伤赔偿、加班工资。');
+  assert(got.includes('injury_self_bear'), `漏检工伤：${got.join(', ')}`);
+  assert(!got.includes('waive_social_insurance'), `重复报社保：${got.join(', ')}`);
+  return `命中 ${got.join(', ')}`;
+});
+check('扣发工资 / 扣除劳务费 → 高风险', () => {
+  const a = analyze('乙方延误交付的，甲方有权按延误时间扣发工资。');
+  const b = analyze('因乙方失误造成损失的，甲方有权扣除相应劳务费。');
+  const fa = a.findings.find((f) => f.id === 'wage_deduct');
+  assert(fa && fa.level === 'high', `按延误扣发未报高风险：${a.findings.map((f) => f.id).join(', ')}`);
+  assert(b.findings.some((f) => f.id === 'wage_deduct'), '扣除劳务费漏检');
+  return '两类扣款均命中';
+});
+check('合法代扣（个税 / 社保 / 法院判决）不报', () => {
+  const got = idsOf('甲方依法代扣个人所得税、社会保险费后发放工资。');
+  assert(!got.includes('wage_deduct'), `误报：${got.join(', ')}`);
+  return '正确放行';
+});
+check('离职须经甲方同意 → 高风险', () => {
+  const r = analyze('乙方离职须经甲方同意。');
+  const f = r.findings.find((x) => x.id === 'quit_consent');
+  assert(f, `漏检：${r.findings.map((x) => x.id).join(', ')}`);
+  assert(f.level === 'high', `等级异常：${f.level}`);
+  assert(idsOf('经甲方同意后方可终止本协议。').includes('quit_consent'), '变体句式漏检');
+  return '两种句式均命中';
+});
+check('提前通知即可离职 → 不误报', () => {
+  const got = idsOf('乙方提前 7 日书面通知甲方即可终止本协议。');
+  assert(!got.includes('quit_consent'), `误报：${got.join(', ')}`);
+  return '正确放行';
+});
+
+// ---------- 6. 纠纷模式 ----------
+console.log('\n\x1b[1m[6] 纠纷模式\x1b[0m');
 check('证据清单 / 投诉渠道 / 仲裁模板齐备', () => {
   const d = buildDispute(reports['03-agency-parttime.txt']);
   assert(d.evidence.length >= 4, '证据分组不足');
@@ -188,8 +269,8 @@ check('空命中也能生成可用模板', () => {
   return '兜底正常';
 });
 
-// ---------- 6. HTTP 接口 ----------
-console.log('\n\x1b[1m[6] HTTP 接口\x1b[0m');
+// ---------- 7. HTTP 接口 ----------
+console.log('\n\x1b[1m[7] HTTP 接口\x1b[0m');
 
 function request(port, method, p, body) {
   return new Promise((resolve, reject) => {
@@ -236,7 +317,7 @@ async function httpTests() {
   await run('GET /api/health 正常', async () => {
     const r = await request(port, 'GET', '/api/health');
     const data = JSON.parse(r.body);
-    assert(r.status === 200 && data.ok && data.rules === 25, '健康检查异常');
+    assert(r.status === 200 && data.ok && data.rules === 27, '健康检查异常');
     return `rules=${data.rules}`;
   });
 
