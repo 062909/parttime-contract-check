@@ -5,7 +5,7 @@
  * - 输入文本仅在本进程内存中处理，不写磁盘、不写日志。
  */
 
-const { RULES } = require('./rules');
+const { RULES, REFUSAL_GENERIC } = require('./rules');
 
 const LEVEL_META = {
   red: { label: '红线', weight: 12, desc: '涉嫌违反法律强制性规定，建议直接拒绝或要求删除' },
@@ -271,6 +271,8 @@ function analyze(text, options = {}) {
       basis: rule.basis || [],
       fix: rule.fix,
       script: rule.script,
+      /* 高频规则写具体回复，其余回落到等级通用回复 */
+      refusalReply: rule.refusalReply || REFUSAL_GENERIC[rule.level],
       evidence: rule.evidence || [],
       claims: rule.claims || [],
       claimKey: rule.claimKey || '',

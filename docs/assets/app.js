@@ -7,7 +7,6 @@
     text: '',
     report: null,
     dispute: null,
-    sourceMode: 'highlight',
     samples: [],
     ocr: [],
     ocrBusy: false,
@@ -15,7 +14,6 @@
   };
 
   const LEVEL_TEXT = { red: '红线', high: '高风险', notice: '注意' };
-  const LEVEL_RANK = { red: 3, high: 2, notice: 1 };
   const OCR_MAX_FILES = 6;
   const OCR_MAX_MB = 10;
   let ocrSeq = 0;
@@ -132,43 +130,6 @@
     });
   }
 
-  /* ---------------- 原文高亮 ---------------- */
-  function mergeRanges(list) {
-    const sorted = list.slice().sort((a, b) => a.start - b.start || b.end - a.end);
-    const out = [];
-    sorted.forEach((r) => {
-      const last = out[out.length - 1];
-      if (last && r.start < last.end) {
-        last.end = Math.max(last.end, r.end);
-        if (LEVEL_RANK[r.level] > LEVEL_RANK[last.level]) last.level = r.level;
-      } else {
-        out.push({ start: r.start, end: r.end, level: r.level });
-      }
-    });
-    return out;
-  }
-
-  function renderSource() {
-    const el = $('#source-text');
-    const report = state.report;
-    if (!report) return;
-    if (state.sourceMode === 'plain') {
-      el.textContent = state.text;
-      return;
-    }
-    const ranges = mergeRanges(report.highlights || []);
-    let html = '';
-    let cursor = 0;
-    ranges.forEach((r) => {
-      if (r.start > cursor) html += esc(state.text.slice(cursor, r.start));
-      const part = esc(state.text.slice(r.start, r.end));
-      html += `<mark data-level="${r.level}">${part}</mark>`;
-      cursor = r.end;
-    });
-    html += esc(state.text.slice(cursor));
-    el.innerHTML = html;
-  }
-
   function snippetHTML(sn) {
     const text = sn.text || '';
     const hit = sn.hit;
@@ -188,14 +149,11 @@
   ];
 
   function renderManualCheck() {
-    $('#manual-check').innerHTML = `
-      <div class="manual-head">人工核对清单<span>规则库只能匹配文字，以下 6 项请自己确认</span></div>
-      <ol class="manual-list">
-        ${MANUAL_CHECK_ITEMS.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}
-      </ol>`;
+    $('#manual-list').innerHTML = MANUAL_CHECK_ITEMS
+      .map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('');
   }
 
-  /* ---------------- 签前结论 / 分享摘要 ---------------- */
+  /* ---------------- 签前结论 ---------------- */
   function conclusionLine(report) {
     const c = report.meta.counts;
     if (!report.meta.total) return '未命中已知风险，仍需人工核对 6 项。';
@@ -204,37 +162,70 @@
     return `可以签，但建议补明确这 ${c.notice} 条。`;
   }
 
-  function shortQuote(f) {
-    const t = (f.snippets && f.snippets[0] && f.snippets[0].text) || '';
-    return t.length > 80 ? `${t.slice(0, 80)}…` : t;
+  function conclusionNote(report) {
+    const c = report.meta.counts;
+    if (!report.meta.total) return `已比对 ${report.meta.rulesetSize} 条规则，本次未命中任何已知风险条文。`;
+    return `命中 ${report.meta.total} 条：红线 ${c.red} · 高风险 ${c.high} · 注意 ${c.notice}`;
   }
 
-  function shortWhy(f) {
-    const t = f.explain || '';
-    const cut = t.split('。')[0];
-    return (cut || t).slice(0, 120);
+  /* 分数保留但只做辅助，用短标签，避免长句占位 */
+  function gradeShort(meta) {
+    const map = { unverified: '未命中', critical: '高危', risky: '风险较高', watch: '存在隐患', good: '基本健康' };
+    return map[meta.gradeKey] || meta.grade;
   }
 
-  function renderConclusion(report) {
-    $('#conclusion-line').textContent = conclusionLine(report);
-    const top = report.findings.slice(0, 3);
-    $('#conclusion-cards').innerHTML = top.length
-      ? top.map((f, i) => `
-        <div class="conclusion-card" data-level="${f.level}">
-          <div class="cc-head">
-            <span class="cc-no">${i + 1}</span>
-            <span class="badge ${f.level}">${LEVEL_TEXT[f.level]}</span>
-            <span class="cc-name">${esc(f.name)}</span>
+  /* 统一风险卡：Top 3 与其余明细共用同一组件 */
+  function renderRiskCard(f, open) {
+    const sn = (f.snippets && f.snippets[0]) || null;
+    const quote = sn ? snippetHTML(sn) : '';
+    const detail = sn && sn.detail ? `<p class="hit-detail">${esc(sn.detail)}</p>` : '';
+    const basisCount = (f.basis || []).length;
+    const basis = (f.basis || []).map((b) => `
+      <div class="basis">
+        <div class="basis-code">${esc(b.code)}${b.confirm ? '<span class="confirm-tag">条文号需人工确认</span>' : ''}</div>
+        <div class="basis-quote">${esc(b.quote)}</div>
+      </div>`).join('');
+
+    return `
+      <article class="risk-card ${open ? 'is-open' : ''}" data-level="${f.level}" data-id="${esc(f.id)}">
+        <button class="risk-head" type="button" aria-expanded="${open ? 'true' : 'false'}">
+          <span class="badge ${f.level}">${LEVEL_TEXT[f.level]}</span>
+          <span class="risk-name">${esc(f.name)}</span>
+          <span class="risk-count">${f.snippets.length} 处</span>
+          <span class="chevron" aria-hidden="true"></span>
+        </button>
+        <div class="risk-body">
+          <p class="risk-quote">${quote}</p>
+          ${detail}
+          <div class="risk-field">
+            <p class="risk-label">为什么</p>
+            <p class="risk-text">${esc(f.explain)}</p>
           </div>
-          <p class="cc-quote">${esc(shortQuote(f))}</p>
-          <p class="cc-why"><span>为什么</span>${esc(shortWhy(f))}</p>
-          <p class="cc-ask"><span>怎么问</span>${esc(f.script)}</p>
-          <button class="btn btn-mini no-print cc-copy" type="button" data-copy="${esc(f.script)}">复制这句</button>
-        </div>`).join('')
-      : `<p class="cc-empty">没有命中已知风险条款。请按下面的 6 项清单核对：培训费谁付、工时与加班、请假休息、押金 / 扣证、工资发放、离职条件。</p>`;
+          <div class="risk-field">
+            <p class="risk-label">建议改成</p>
+            <p class="risk-text risk-fix">${esc(f.fix)}</p>
+          </div>
+          <div class="risk-field risk-say">
+            <p class="risk-label">谈判话术</p>
+            <p class="risk-text">${esc(f.script)}</p>
+            <button class="btn btn-mini no-print" type="button" data-copy="${esc(f.script)}">复制话术</button>
+          </div>
+          <div class="risk-field risk-refusal">
+            <p class="risk-label">HR 拒绝后</p>
+            <p class="risk-text">${esc(f.refusalReply || '')}</p>
+            <button class="btn btn-mini no-print" type="button" data-copy="${esc(f.refusalReply || '')}">复制回复</button>
+          </div>
+          <details class="risk-basis">
+            <summary>法律依据 ${basisCount} 条${f.applicability ? ' · 适用说明' : ''}</summary>
+            ${f.applicability ? `<p class="scope">${esc(f.applicability)}</p>` : ''}
+            <div class="basis-list">${basis}</div>
+          </details>
+        </div>
+      </article>`;
   }
 
-  function shareLines(report) {
+  /* 打印 / 复制摘要：直接由 Top 3 生成，不再单独做「签前 3 件事」区 */
+  function summaryLines(report) {
     const top = report.findings.slice(0, 3);
     if (!top.length) {
       return [
@@ -244,86 +235,6 @@
       ];
     }
     return top.map((f, i) => `${i + 1}. 【${LEVEL_TEXT[f.level]}】${f.name}：${f.fix}`);
-  }
-
-  function renderShare(report) {
-    const lines = shareLines(report);
-    state.shareText = `签前 3 件事\n${lines.join('\n')}`;
-    $('#share-card').innerHTML = `
-      <p class="share-title">签前 3 件事</p>
-      <ol class="share-list">${lines.map((l) => `<li>${esc(l.replace(/^\d+\.\s*/, ''))}</li>`).join('')}</ol>
-      <p class="share-foot">兼职合同体检 · 27 条规则本地比对 · 不构成法律意见</p>`;
-  }
-
-  function verdictText(report) {
-    const c = report.meta.counts;
-    if (!report.meta.total) {
-      return '<strong>未命中已知风险条款，需人工复核。</strong>规则库只能匹配已知的合同条款写法，无法判断口头承诺、聊天记录和实际履行情况。请对照下方 6 项核对清单逐条确认，并把口头承诺补进书面协议。';
-    }
-    const reds = report.findings.filter((f) => f.level === 'red').map((f) => f.name);
-    let text = `共发现 <strong>${report.meta.total}</strong> 条风险条款：红线 ${c.red} 条、高风险 ${c.high} 条、注意 ${c.notice} 条。`;
-    if (c.red > 0) {
-      text += `建议先处理红线条款（${esc(reds.join('、'))}），要求删除或书面修改后再签；对拒不修改的，慎重考虑是否入职。`;
-    } else if (c.high > 0) {
-      text += '建议就高风险条款逐条谈判，把「按公司规定」「面议」等表述替换为具体数字与日期。';
-    } else {
-      text += '整体条款较规范，签约前确认口头承诺已写入书面即可。';
-    }
-    return text;
-  }
-
-  function renderFinding(f, i) {
-    const open = f.level === 'red';
-    const snippets = (f.snippets || []).map((sn) => {
-      const detail = sn.detail ? `<div class="hit-detail">${esc(sn.detail)}</div>` : '';
-      return `<div class="snippet">${snippetHTML(sn)}</div>${detail}`;
-    }).join('');
-
-    const basis = (f.basis || []).map((b) => `
-      <div class="basis">
-        <div class="basis-code">${esc(b.code)}${b.confirm ? '<span class="confirm-tag">条文号需人工确认</span>' : ''}</div>
-        <div class="basis-quote">${esc(b.quote)}</div>
-      </div>`).join('');
-
-    return `
-      <div class="finding ${open ? 'is-open' : ''}" data-level="${f.level}" data-id="${esc(f.id)}">
-        <button class="finding-head" type="button">
-          <span class="idx">${String(i + 1).padStart(2, '0')}</span>
-          <span class="badge ${f.level}">${LEVEL_TEXT[f.level]}</span>
-          <span class="finding-name">${esc(f.name)}</span>
-          <span class="finding-count">${f.snippets.length} 处</span>
-          <span class="chevron">▶</span>
-        </button>
-        <div class="finding-body">
-          <div class="block">
-            <div class="block-label">原文片段</div>
-            ${snippets}
-          </div>
-          <div class="block">
-            <div class="block-label">问题解释</div>
-            <div class="explain">${esc(f.explain)}</div>
-          </div>
-          <div class="block">
-            <div class="block-label">法律依据</div>
-            <div class="basis-list">${basis}</div>
-          </div>
-          ${f.applicability ? `<div class="block">
-            <div class="block-label">适用说明</div>
-            <div class="scope">${esc(f.applicability)}</div>
-          </div>` : ''}
-          <div class="block">
-            <div class="block-label">修改建议</div>
-            <div class="fix">${esc(f.fix)}</div>
-          </div>
-          <div class="block">
-            <div class="block-label">谈判话术</div>
-            <div class="script-box">
-              <p>${esc(f.script)}</p>
-              <button class="copy-btn no-print" type="button" data-copy="${esc(f.script)}">复制</button>
-            </div>
-          </div>
-        </div>
-      </div>`;
   }
 
   function renderReport(report) {
@@ -336,48 +247,56 @@
     $('#report-meta').textContent = `报告编号 ${m.id} ｜ 生成时间 ${timeText} ｜ 原文 ${m.chars} 字 ｜ 已比对 ${m.rulesetSize} 条规则`;
     $('#report-id').textContent = m.id;
 
+    /* 分数缩小放在签前结论旁边：建议是主，分数是辅 */
     $('#score-num').textContent = m.score;
     const stamp = $('#grade-stamp');
-    stamp.textContent = m.grade;
+    stamp.textContent = gradeShort(m);
     stamp.dataset.grade = m.gradeKey;
 
-    $('#stat-row').innerHTML = `
-      <div class="stat red"><span class="num">${m.counts.red}</span><span class="label">红线条款</span></div>
-      <div class="stat high"><span class="num">${m.counts.high}</span><span class="label">高风险条款</span></div>
-      <div class="stat notice"><span class="num">${m.counts.notice}</span><span class="label">注意条款</span></div>
-      <div class="stat total"><span class="num">${m.total}</span><span class="label">命中条款总数</span></div>`;
+    $('#conclusion-line').textContent = conclusionLine(report);
+    $('#conclusion-note').textContent = conclusionNote(report);
 
-    $('#verdict').innerHTML = verdictText(report);
-    renderConclusion(report);
-    renderShare(report);
-
-    /* 口语/招聘聊天输入提示：规则按合同条款匹配，可能漏判 */
     const hint = $('#informal-hint');
-    if (hint) {
-      hint.hidden = !m.informalInput;
-      hint.innerHTML = m.informalInput
-        ? '<b>这段更像招聘聊天或口头描述</b>：规则库按合同条款匹配，可能漏判。建议把内容整理成书面协议后再体检一次。'
-        : '';
+    hint.hidden = !m.informalInput;
+    hint.innerHTML = m.informalInput
+      ? '<b>这段更像招聘聊天或口头描述</b>：规则库按合同条款匹配，可能漏判。建议把内容整理成书面协议后再体检一次。'
+      : '';
+
+    /* Top 3 只放最重要的 3 条，其余放明细，两者不重复 */
+    const top = report.findings.slice(0, 3);
+    const rest = report.findings.slice(3);
+    const topTitle = $('#top-title');
+    if (top.length) {
+      topTitle.hidden = false;
+      topTitle.textContent = `最该先处理的 ${top.length} 条`;
+      $('#top-cards').innerHTML = top.map((f) => renderRiskCard(f, true)).join('');
+    } else {
+      topTitle.hidden = true;
+      $('#top-cards').innerHTML = '<p class="risk-empty">未命中已知风险条款，不等于「没有风险」—— 请按下面的人工核对清单逐条确认，并保留书面协议。</p>';
     }
+
+    const detailBlock = $('#detail-block');
+    if (!m.total) {
+      detailBlock.hidden = true;
+      $('#detail-sub').textContent = '';
+      $('#rest-cards').innerHTML = '';
+    } else {
+      detailBlock.hidden = false;
+      if (rest.length) {
+        $('#detail-sub').textContent = `共 ${rest.length} 条，按严重程度排序`;
+        $('#rest-cards').innerHTML = rest.map((f) => renderRiskCard(f, false)).join('');
+      } else {
+        $('#detail-sub').textContent = '已全部列出，没有其他条目';
+        $('#rest-cards').innerHTML = '';
+      }
+    }
+
     renderManualCheck();
+    /* 人工核对清单降为次级折叠：只在 0 命中时默认展开 */
+    $('#manual-check-box').open = m.total === 0;
 
     $('#report-notes').innerHTML = (report.notes || []).map((n) => `<p>${esc(n)}</p>`).join('');
-
-    const findings = $('#findings');
-    if (!report.findings.length) {
-      findings.innerHTML = '<div class="loading-line">未命中已知风险条款，不等于「没有风险」—— 请按上方 6 项人工核对清单逐条确认，并保留书面协议。</div>';
-    } else {
-      findings.innerHTML = report.findings.map(renderFinding).join('');
-    }
-
-    $('#detail-sub').innerHTML = m.total
-      ? `共 ${m.total} 条，按严重程度排序
-      <button class="btn btn-mini no-print" type="button" id="btn-expand-all">展开全部</button>`
-      : '本次未命中风险规则';
-
-    state.sourceMode = 'highlight';
-    $('#btn-toggle-source').textContent = '切换纯文本';
-    renderSource();
+    state.shareText = `签前 3 件事\n${summaryLines(report).join('\n')}`;
 
     switchView('report');
     enableTabs();
@@ -440,34 +359,69 @@
 
     const tips = (d.tips || []).map((t) => `<li>${esc(t)}</li>`).join('');
 
+    /* 四块材料统一折叠；证据清单默认展开，其余默认收起 */
     $('#dispute-body').innerHTML = `
-      <div class="dispute-card">
-        <h3><span class="num-tag">01</span>证据清单</h3>
-        <p class="dispute-desc">按下方顺序整理，每项都准备「原件 + 复印件（截图打印件）」。证据越多，协商和投诉的主动权越大。</p>
-        ${evidence}
+      <div class="dispute-tools no-print">
+        <span class="dispute-tools-hint">四块材料，按需展开</span>
+        <button class="btn btn-mini" type="button" id="btn-dispute-expand-all">全部展开</button>
+        <button class="btn btn-mini" type="button" id="btn-dispute-collapse-all">全部收起</button>
       </div>
 
-      <div class="dispute-card">
-        <h3><span class="num-tag">02</span>投诉与维权渠道</h3>
-        <p class="dispute-desc">带「本单推荐」的渠道与你命中的风险类型最相关，可同时使用，互不影响。</p>
-        <div class="channels">${channels}</div>
-      </div>
-
-      <div class="dispute-card">
-        <h3><span class="num-tag">03</span>仲裁申请书模板</h3>
-        <p class="dispute-desc">请求事项已按本次命中的风险自动生成，填写横线处即可提交。仲裁不收费。</p>
-        <div class="template-tools no-print">
-          <button class="btn btn-mini" type="button" id="btn-copy-template">复制全文</button>
-          <button class="btn btn-mini" type="button" id="btn-download-template">下载 .txt</button>
+      <details class="dispute-card" data-sec="evidence" open>
+        <summary class="dispute-summary">
+          <span class="num-tag">01</span>
+          <span class="dispute-title">证据清单</span>
+          <span class="dispute-hint">原件 + 复印件，按顺序整理</span>
+          <span class="chevron" aria-hidden="true"></span>
+        </summary>
+        <div class="dispute-inner">
+          <p class="dispute-desc">按下方顺序整理，每项都准备「原件 + 复印件（截图打印件）」。证据越多，协商和投诉的主动权越大。</p>
+          ${evidence}
         </div>
-        <pre class="template" id="template-text">${esc(d.template)}</pre>
-      </div>
+      </details>
 
-      <div class="dispute-card tips">
-        <h3><span class="num-tag">04</span>维权要点</h3>
-        <ul>${tips}</ul>
-        <p class="dispute-desc" style="margin-top:10px">${esc(d.note)}</p>
-      </div>`;
+      <details class="dispute-card" data-sec="channels">
+        <summary class="dispute-summary">
+          <span class="num-tag">02</span>
+          <span class="dispute-title">投诉与维权渠道</span>
+          <span class="dispute-hint">带「本单推荐」的最相关</span>
+          <span class="chevron" aria-hidden="true"></span>
+        </summary>
+        <div class="dispute-inner">
+          <p class="dispute-desc">带「本单推荐」的渠道与你命中的风险类型最相关，可同时使用，互不影响。</p>
+          <div class="channels">${channels}</div>
+        </div>
+      </details>
+
+      <details class="dispute-card" data-sec="template">
+        <summary class="dispute-summary">
+          <span class="num-tag">03</span>
+          <span class="dispute-title">仲裁申请书模板</span>
+          <span class="dispute-hint">请求事项已按命中风险生成</span>
+          <span class="chevron" aria-hidden="true"></span>
+        </summary>
+        <div class="dispute-inner">
+          <p class="dispute-desc">请求事项已按本次命中的风险自动生成，填写横线处即可提交。仲裁不收费。</p>
+          <div class="template-tools no-print">
+            <button class="btn btn-mini" type="button" id="btn-copy-template">复制全文</button>
+            <button class="btn btn-mini" type="button" id="btn-download-template">下载 .txt</button>
+          </div>
+          <pre class="template" id="template-text">${esc(d.template)}</pre>
+        </div>
+      </details>
+
+      <details class="dispute-card tips" data-sec="tips">
+        <summary class="dispute-summary">
+          <span class="num-tag">04</span>
+          <span class="dispute-title">维权要点</span>
+          <span class="dispute-hint">${d.tips ? `${d.tips.length} 条` : ''}</span>
+          <span class="chevron" aria-hidden="true"></span>
+        </summary>
+        <div class="dispute-inner">
+          <ul>${tips}</ul>
+          <p class="dispute-desc" style="margin-top:10px">${esc(d.note)}</p>
+        </div>
+      </details>`;
   }
 
   async function loadDispute() {
@@ -485,18 +439,6 @@
       $('#dispute-body').innerHTML = '';
       showError('#dispute-error', '生成失败：' + err.message);
     }
-  }
-
-  function allScriptsText() {
-    if (!state.report) return '';
-    const lines = [`兼职合同体检 · 谈判话术清单（报告编号 ${state.report.meta.id}）`, ''];
-    state.report.findings.forEach((f, i) => {
-      lines.push(`${i + 1}. 【${LEVEL_TEXT[f.level]}】${f.name}`);
-      lines.push(`   命中原文：${f.snippets.map((s) => s.text).join(' / ')}`);
-      lines.push(`   话术：${f.script}`);
-      lines.push('');
-    });
-    return lines.join('\n');
   }
 
   function disputeText() {
@@ -883,25 +825,14 @@
       if (!state.shareText) return toast('请先生成体检报告');
       copyText(state.shareText, e.currentTarget);
     });
-    $('#btn-print-share').addEventListener('click', () => window.print());
 
-    $('#btn-copy-all').addEventListener('click', (e) => {
-      const text = allScriptsText();
-      if (!text) return toast('请先生成体检报告');
-      copyText(text, e.currentTarget);
-    });
-
-    $('#btn-toggle-source').addEventListener('click', () => {
-      state.sourceMode = state.sourceMode === 'highlight' ? 'plain' : 'highlight';
-      $('#btn-toggle-source').textContent = state.sourceMode === 'highlight' ? '切换纯文本' : '切换高亮';
-      renderSource();
-    });
-
-    // 事件委托：展开 / 复制 / 展开全部
+    /* 事件委托：单卡展开 / 复制 / 明细总控 / 纠纷折叠总控 / 仲裁模板下载 */
     document.addEventListener('click', (e) => {
-      const head = e.target.closest('.finding-head');
+      const head = e.target.closest('.risk-head');
       if (head) {
-        head.parentElement.classList.toggle('is-open');
+        const card = head.parentElement;
+        const open = card.classList.toggle('is-open');
+        head.setAttribute('aria-expanded', open ? 'true' : 'false');
         return;
       }
       const copyBtn = e.target.closest('[data-copy]');
@@ -909,11 +840,18 @@
         copyText(copyBtn.getAttribute('data-copy'), copyBtn);
         return;
       }
-      if (e.target.id === 'btn-expand-all') {
-        const items = document.querySelectorAll('.finding');
-        const expand = e.target.textContent === '展开全部';
-        items.forEach((it) => it.classList.toggle('is-open', expand));
-        e.target.textContent = expand ? '收起全部' : '展开全部';
+      if (e.target.id === 'btn-expand-all' || e.target.id === 'btn-collapse-all') {
+        const expand = e.target.id === 'btn-expand-all';
+        document.querySelectorAll('#rest-cards .risk-card').forEach((card) => {
+          card.classList.toggle('is-open', expand);
+          const cardHead = card.querySelector('.risk-head');
+          if (cardHead) cardHead.setAttribute('aria-expanded', expand ? 'true' : 'false');
+        });
+        return;
+      }
+      if (e.target.id === 'btn-dispute-expand-all' || e.target.id === 'btn-dispute-collapse-all') {
+        const open = e.target.id === 'btn-dispute-expand-all';
+        document.querySelectorAll('#dispute-body .dispute-card').forEach((el) => { el.open = open; });
         return;
       }
       if (e.target.id === 'btn-copy-template' && state.dispute) {

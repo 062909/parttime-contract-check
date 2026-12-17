@@ -136,13 +136,13 @@
           </div>
           <div class="cap-card">
             <span class="cap-no">03</span>
-            <h3>逐条修改建议</h3>
-            <p>每条风险都给出「改成什么」，可以照抄进合同</p>
+            <h3>改法与话术</h3>
+            <p>每条风险卡里写清「改成什么」，话术可以照着复制</p>
           </div>
           <div class="cap-card">
             <span class="cap-no">04</span>
-            <h3>签前 3 件事</h3>
-            <p>可复制、可打印的摘要，谈之前先看这三条</p>
+            <h3>打印 / 分享</h3>
+            <p>直接由 Top 3 生成摘要，可复制、可打印或存 PDF</p>
           </div>
         </div>
 
@@ -186,9 +186,6 @@
     <section class="view" id="view-report">
       <div class="report-toolbar no-print">
         <button class="btn btn-ghost" id="btn-back">← 返回修改</button>
-        <div class="spacer"></div>
-        <button class="btn btn-ghost" id="btn-copy-all">复制全部话术</button>
-        <button class="btn btn-ghost" id="btn-print">打印 / 存为 PDF</button>
       </div>
 
       <article class="sheet" id="report-sheet">
@@ -198,74 +195,59 @@
             <h2>兼职 / 实习合同风险体检单</h2>
             <p class="meta-line" id="report-meta"></p>
           </div>
-          <div class="score-block">
-            <div class="score-ring" id="score-ring">
-              <span class="score-num" id="score-num">--</span>
-              <span class="score-unit">分</span>
-            </div>
-            <div class="grade-stamp" id="grade-stamp">--</div>
-          </div>
         </div>
 
-        <!-- 签前结论：报告首屏唯一重点 -->
+        <!-- 签前结论：一句话建议是主，分数是辅 -->
         <section class="conclusion" id="conclusion">
-          <h3 class="conclusion-title">签前结论</h3>
-          <p class="conclusion-line" id="conclusion-line"></p>
-          <div class="conclusion-cards" id="conclusion-cards"></div>
+          <div class="conclusion-row">
+            <div class="conclusion-main">
+              <h3 class="conclusion-title">签前结论</h3>
+              <p class="conclusion-line" id="conclusion-line"></p>
+            </div>
+            <div class="score-mini">
+              <span class="score-mini-num" id="score-num">--</span>
+              <span class="score-mini-unit">分</span>
+              <span class="score-mini-grade" id="grade-stamp">--</span>
+            </div>
+          </div>
+          <p class="conclusion-note" id="conclusion-note"></p>
+          <div class="informal-hint" id="informal-hint" hidden></div>
         </section>
 
-        <div class="informal-hint" id="informal-hint" hidden></div>
+        <!-- 最该先处理的 3 条 -->
+        <section class="top-risks" id="top-risks">
+          <h3 class="section-title" id="top-title">最该先处理的 3 条</h3>
+          <div class="risk-cards" id="top-cards"></div>
+        </section>
 
-        <div class="stat-row" id="stat-row"></div>
-        <div class="verdict" id="verdict"></div>
-        <div class="manual-check" id="manual-check"></div>
+        <!-- 其余风险明细 -->
+        <section class="detail-block" id="detail-block">
+          <div class="detail-head">
+            <h3 class="section-title">其余风险明细<span class="section-sub" id="detail-sub"></span></h3>
+            <div class="detail-tools no-print">
+              <button class="btn btn-mini" id="btn-expand-all" type="button">全部展开</button>
+              <button class="btn btn-mini" id="btn-collapse-all" type="button">全部收起</button>
+            </div>
+          </div>
+          <div class="risk-cards" id="rest-cards"></div>
+        </section>
+
+        <!-- 人工核对清单：次级折叠，仅 0 命中时默认展开 -->
+        <details class="manual-check" id="manual-check-box">
+          <summary class="manual-summary">
+            <span class="manual-summary-title">人工核对清单（6 项）</span>
+            <span class="manual-summary-hint">规则库只比对文字，这 6 项请自己确认</span>
+          </summary>
+          <ol class="manual-list" id="manual-list"></ol>
+        </details>
 
         <div class="notes" id="report-notes"></div>
 
-        <h3 class="section-title">一、完整风险明细<span class="section-sub" id="detail-sub"></span></h3>
-        <div class="findings" id="findings"></div>
-
-        <h3 class="section-title">二、HR 常见拒绝<span class="section-sub">几句低冲突的回应，可以直接照读</span></h3>
-        <div class="hr-list" id="hr-list">
-          <div class="hr-item">
-            <p class="hr-say">「这是标准模板，不能改。」</p>
-            <p class="hr-reply">我只改这一条，其他都不动：把押金 / 扣证那句删掉，改完我们再签。</p>
-          </div>
-          <div class="hr-item">
-            <p class="hr-say">「不签就别来。」</p>
-            <p class="hr-reply">我很想来，所以更想把这两条写清楚——押金不交、工资按约定日期发，写进协议我马上签。</p>
-          </div>
-          <div class="hr-item">
-            <p class="hr-say">「先交培训费，入职就退。」</p>
-            <p class="hr-reply">培训费我先不交；公司真出钱培训，可以约定服务期和违约金，我按没做满的部分承担。</p>
-          </div>
-          <div class="hr-item">
-            <p class="hr-say">「别人都这么签。」</p>
-            <p class="hr-reply">别人怎么签是别人的选择，我只想对自己的钱负责。这条按法律规定改一下，对双方都更稳。</p>
-          </div>
-          <div class="hr-item">
-            <p class="hr-say">「兼职不用签合同。」</p>
-            <p class="hr-reply">那至少要有一页书面协议或书面确认，把工时、时薪、发薪日写清楚，我才能安心开始。</p>
-          </div>
+        <!-- 打印 / 分享：摘要直接取自 Top 3 -->
+        <div class="report-actions no-print">
+          <button class="btn btn-primary" id="btn-print" type="button">打印 / 存为 PDF</button>
+          <button class="btn btn-ghost" id="btn-copy-summary" type="button">复制摘要（Top 3）</button>
         </div>
-
-        <h3 class="section-title">三、原文对照<span class="section-sub">高亮处即命中的风险语句</span></h3>
-        <div class="source-tools no-print">
-          <button class="btn btn-mini" id="btn-toggle-source">切换纯文本</button>
-        </div>
-        <pre class="source-text" id="source-text"></pre>
-
-        <!-- 分享 / 保存：签前 3 件事 -->
-        <section class="share-block" id="share-block">
-          <div class="share-head">
-            <h4>签前 3 件事</h4>
-            <div class="share-actions no-print">
-              <button class="btn btn-mini" id="btn-copy-summary" type="button">复制摘要</button>
-              <button class="btn btn-mini" id="btn-print-share" type="button">打印 / 存为 PDF</button>
-            </div>
-          </div>
-          <div class="share-card" id="share-card"></div>
-        </section>
 
         <div class="sheet-foot">
           <p>本报告由浏览器内规则引擎自动生成，共比对 27 条风险规则。报告不构成法律意见。</p>

@@ -909,3 +909,186 @@ pre.template {
   .conclusion { margin-top: 10px; padding-top: 10px; }
   .conclusion-line { padding-bottom: 9px; margin-bottom: 9px; }
 }
+
+
+/* ============================================================
+   信息架构精简版：签前结论 → Top 3 → 其余明细 → 打印/分享
+   主次只用字号 / 字重 / 位置 / 留白 / 1px 细线 / 左侧竖线 / 等级标签
+   ============================================================ */
+
+/* ---------- 签前结论：建议为主，分数为辅 ---------- */
+.conclusion-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.conclusion-main { flex: 1 1 auto; min-width: 0; }
+.score-mini {
+  flex: none; display: flex; align-items: baseline; gap: 3px;
+  border-left: 1px solid var(--line); padding-left: 12px;
+}
+.score-mini-num { font-family: var(--serif); font-size: 24px; font-weight: 700; line-height: 1.1; }
+.score-mini-unit { font-size: 12px; color: var(--muted); }
+.score-mini-grade { font-size: 12.5px; color: var(--muted); margin-left: 4px; white-space: nowrap; }
+.score-mini-grade[data-grade="critical"] { color: var(--red); }
+.score-mini-grade[data-grade="risky"] { color: var(--high); }
+.score-mini-grade[data-grade="watch"] { color: var(--high); }
+.score-mini-grade[data-grade="good"] { color: var(--good); }
+.conclusion-line { border-bottom: 0; padding-bottom: 6px; margin-bottom: 2px; }
+.conclusion-note {
+  font-size: 12.8px; color: var(--muted);
+  padding-bottom: 12px; border-bottom: 1px solid var(--line);
+}
+.risk-empty { font-size: 14.5px; line-height: 1.8; color: #3f444b; padding: 4px 0 8px; }
+
+/* ---------- 统一风险卡（Top 3 与其余明细共用） ---------- */
+.risk-cards { display: flex; flex-direction: column; gap: 10px; }
+.risk-card {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line);
+  border-radius: 2px;
+  background: transparent;
+}
+.risk-card[data-level="red"] { border-left-color: var(--red); }
+.risk-card[data-level="high"] { border-left-color: var(--high); }
+.risk-card[data-level="notice"] { border-left-color: var(--notice); }
+
+.risk-head {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  width: 100%; padding: 12px 14px;
+  background: none; border: 0; text-align: left; color: inherit;
+}
+.risk-head:hover { background: rgba(35, 37, 42, .025); }
+.risk-name {
+  font-family: var(--serif); font-weight: 700; font-size: 16px;
+  flex: 1 1 auto; min-width: 0; line-height: 1.45;
+}
+.risk-count { font-size: 12px; color: var(--faint); }
+.chevron {
+  flex: none; width: 8px; height: 8px; margin-right: 3px;
+  border-right: 1.5px solid var(--faint); border-bottom: 1.5px solid var(--faint);
+  transform: rotate(45deg); transition: transform .18s; font-size: 0;
+}
+.risk-card.is-open .chevron,
+.dispute-card[open] .chevron { transform: rotate(-135deg); }
+
+.risk-body { display: none; padding: 0 15px 15px; }
+.risk-card.is-open .risk-body { display: block; }
+
+.risk-quote {
+  font-family: var(--serif); font-size: 14.5px; line-height: 1.78;
+  color: #3a3d43; padding: 2px 0 2px 10px;
+  border-left: 2px solid #c9bfa6; margin-bottom: 4px;
+  word-break: break-word;
+}
+.risk-quote mark { background: rgba(173, 53, 42, .16); color: #7d2018; padding: 0 2px; font-weight: 700; }
+.risk-field { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line-soft); }
+.risk-label {
+  font-size: 12px; letter-spacing: .12em; color: var(--faint); margin-bottom: 3px;
+}
+.risk-text { font-size: 14.5px; line-height: 1.8; color: #3f444b; word-break: break-word; }
+.risk-fix::before { content: "→ "; color: var(--good); font-weight: 700; }
+.risk-say, .risk-refusal { border-left: 2px solid var(--ink); padding-left: 10px; }
+.risk-card .btn-mini { margin-top: 8px; }
+
+/* 法律依据：卡内折叠，不占报告层级 */
+.risk-basis { margin-top: 14px; padding-top: 9px; border-top: 1px dashed var(--line-soft); }
+.risk-basis > summary {
+  list-style: none; cursor: pointer;
+  font-size: 12.5px; color: var(--muted);
+}
+.risk-basis > summary::-webkit-details-marker { display: none; }
+.risk-basis > summary::before { content: "▸ "; color: var(--faint); }
+.risk-basis[open] > summary::before { content: "▾ "; }
+.risk-basis .scope { margin-top: 8px; }
+.risk-basis .basis-list { margin-top: 8px; }
+
+/* ---------- 其余明细标题 + 总控 ---------- */
+.detail-head {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap;
+  margin: 30px 0 14px; padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.detail-head .section-title { margin: 0; padding: 0; border: 0; }
+.detail-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- 人工核对清单：次级折叠 ---------- */
+.manual-check { margin-top: 26px; padding-top: 12px; border-top: 1px solid var(--line); }
+.manual-summary {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  list-style: none; cursor: pointer;
+}
+.manual-summary::-webkit-details-marker { display: none; }
+.manual-summary-title { font-family: var(--serif); font-size: 15px; font-weight: 700; }
+.manual-summary-title::before { content: "▸ "; color: var(--faint); font-family: var(--sans); }
+.manual-check[open] .manual-summary-title::before { content: "▾ "; }
+.manual-summary-hint { font-size: 12.5px; color: var(--faint); }
+.manual-check[open] .manual-summary { margin-bottom: 4px; }
+
+/* ---------- 打印 / 分享 ---------- */
+.report-actions {
+  display: flex; gap: 10px; flex-wrap: wrap;
+  margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--line);
+}
+
+/* ---------- 纠纷页：四块折叠 + 总控 ---------- */
+.dispute-tools {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 0 0 14px;
+}
+.dispute-tools-hint { font-size: 12.5px; color: var(--muted); margin-right: auto; }
+.dispute-card { padding: 0; }
+.dispute-summary {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 14px 18px; list-style: none; cursor: pointer;
+}
+.dispute-summary::-webkit-details-marker { display: none; }
+.dispute-title { font-family: var(--serif); font-size: 17px; font-weight: 700; }
+.dispute-hint { font-size: 12.5px; color: var(--faint); margin-left: auto; }
+.dispute-inner { padding: 0 20px 18px; }
+
+/* ---------- 手机端：正文 ≥14.5 / 辅助 ≥12.5 / 点击区 ≥44 ---------- */
+@media (max-width: 430px) {
+  .conclusion-row { gap: 10px; }
+  .conclusion-line { font-size: 15.5px; line-height: 1.75; }
+  .conclusion-note { font-size: 12.5px; line-height: 1.7; }
+  .score-mini { padding-left: 10px; }
+  .score-mini-num { font-size: 22px; }
+  .score-mini-grade { font-size: 12.5px; }
+  .risk-empty { font-size: 14.5px; }
+  .risk-head { padding: 12px; gap: 8px; }
+  .risk-name { font-size: 15px; }
+  .risk-count { display: none; }
+  .risk-body { padding: 0 12px 14px; }
+  .risk-quote, .risk-text { font-size: 14.5px; line-height: 1.8; }
+  .risk-label { font-size: 12.5px; letter-spacing: .06em; }
+  .risk-basis > summary { font-size: 12.5px; min-height: 44px; display: flex; align-items: center; }
+  .detail-tools { width: 100%; }
+  .detail-tools .btn { flex: 1; }
+  .manual-summary-title { font-size: 16px; }
+  .manual-summary-hint { font-size: 12.5px; line-height: 1.65; }
+  .manual-list li { font-size: 14.5px; line-height: 1.8; }
+  .report-actions .btn { flex: 1 1 100%; }
+  .dispute-summary { padding: 13px 14px; row-gap: 4px; }
+  .dispute-title { font-size: 16px; }
+  .dispute-hint { flex: 1 1 100%; margin-left: 0; font-size: 12.5px; }
+  .dispute-inner { padding: 0 14px 16px; }
+}
+
+@media (max-width: 360px) {
+  .risk-name { font-size: 14.5px; }
+  .risk-quote, .risk-text { font-size: 14.5px; }
+  .conclusion-line { font-size: 15px; }
+}
+
+/* ---------- 打印：展开所有内容，隐藏交互 ---------- */
+@media print {
+  .risk-card .risk-body { display: block !important; }
+  .risk-head .chevron, .detail-tools, .report-actions, .dispute-tools { display: none !important; }
+  .risk-card { break-inside: avoid; page-break-inside: avoid; }
+  .risk-head { padding: 8px 0 4px; }
+  .risk-body { padding: 0 0 8px; }
+  .risk-quote, .risk-text { font-size: 9.8pt; line-height: 1.6; }
+  .risk-label { font-size: 8pt; }
+  details:not([open]) > *:not(summary) { display: block !important; }
+  .manual-summary-title::before, .risk-basis > summary::before { content: ""; }
+  .dispute-summary { padding: 8px 0; }
+  .dispute-inner { padding: 0 0 10px; }
+}

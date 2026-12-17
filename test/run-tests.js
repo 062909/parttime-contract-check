@@ -61,7 +61,9 @@ function assert(cond, message) {
 console.log('\n\x1b[1m[1] 规则库结构\x1b[0m');
 check(`规则数量为 27 条`, () => {
   assert(RULES.length === 27, `实际 ${RULES.length} 条`);
-  return `${RULES.length} 条`;
+  const withReply = RULES.filter((r) => r.refusalReply).length;
+  assert(withReply >= 7, `高频规则缺少具体「HR 拒绝后」回复：${withReply} 条`);
+  return `${RULES.length} 条，其中 ${withReply} 条带具体拒绝回复`;
 });
 check('分级统计为 红线 8 / 高风险 16 / 注意 3', () => {
   const counts = { red: 0, high: 0, notice: 0 };
@@ -143,13 +145,14 @@ FIXTURES.forEach((fx) => {
     return `${report.highlights.length} 处高亮（去重 ${marked}）`;
   });
 
-  check(`${fx.file} 每条含解释/依据/建议/话术`, () => {
+  check(`${fx.file} 每条含解释/依据/建议/话术/拒绝回复`, () => {
     report.findings.forEach((f) => {
       assert(f.explain.length > 20, `${f.id} 解释过短`);
       assert(f.basis.length > 0, `${f.id} 缺依据`);
       assert(f.applicability && f.applicability.length > 20, `${f.id} 缺适用说明`);
       assert(f.fix.length > 10, `${f.id} 缺修改建议`);
       assert(f.script.length > 20, `${f.id} 缺话术`);
+      assert(f.refusalReply && f.refusalReply.length > 15, `${f.id} 缺「HR 拒绝后」回复`);
     });
     return `${report.findings.length} 条均完整`;
   });

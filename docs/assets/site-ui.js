@@ -3,8 +3,9 @@
  *
  * 只做「看得见」的改造，不改动 public/app.js 的原有逻辑：
  *   1. 首页「先看样例报告」一键演示（载入样例 → 自动扫描 → 滚到报告）
- *   2. 报告区导航 + 风险条目可折叠（默认展开，吸顶导航带全部展开 / 全部收起）
- *   3. 报告末尾追加「逐条修改建议」「谈判话术」两个汇总区，复制按钮更显眼
+ *   2. 上传 .docx 时在浏览器本地解析正文
+ *   3. 纠纷页仲裁模板：文档式预览 + 复制全文 / 下载 .doc / 下载 .docx
+ * 报告页的折叠与总控由 public/app.js 自己维护，这里不再二次改造结构。
  */
 (function () {
   'use strict';
@@ -75,9 +76,7 @@
         }
         return;
       }
-      var nav = $('#report-nav');
-      if (nav) nav.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      else window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
 
@@ -85,282 +84,6 @@
     var btn = $('#btn-sample-report');
     if (!btn) return;
     btn.addEventListener('click', runDemo);
-  }
-
-  /* ---------------- 2. 风险条目展开 / 收起 ---------------- */
-
-  function setCardOpen(finding, open) {
-    finding.classList.toggle('is-open', open);
-    var head = $('.finding-head', finding);
-    if (head) head.setAttribute('aria-expanded', open ? 'true' : 'false');
-  }
-
-  function setAllOpen(open) {
-    $$('.finding').forEach(function (f) { setCardOpen(f, open); });
-    syncExpandButtons();
-  }
-
-  function syncExpandButtons() {
-    var all = $$('.finding');
-    var opened = all.filter(function (f) { return f.classList.contains('is-open'); }).length;
-    var btnOpen = $('#btn-open-all');
-    var btnClose = $('#btn-close-all');
-    if (btnOpen) btnOpen.disabled = all.length > 0 && opened === all.length;
-    if (btnClose) btnClose.disabled = opened === 0;
-  }
-
-  function bindCollapse() {
-    /* 单条切换由 app.js 处理，这里只同步 aria 状态与顶部按钮 */
-    doc.addEventListener('click', function (e) {
-      var head = e.target.closest && e.target.closest('.finding-head');
-      if (head) {
-        var finding = head.parentElement;
-        head.setAttribute('aria-expanded', finding.classList.contains('is-open') ? 'true' : 'false');
-        syncExpandButtons();
-      }
-    });
-
-    var btnOpen = $('#btn-open-all');
-    var btnClose = $('#btn-close-all');
-    if (btnOpen) btnOpen.addEventListener('click', function () { setAllOpen(true); });
-    if (btnClose) btnClose.addEventListener('click', function () { setAllOpen(false); });
-
-    syncExpandButtons();
-  }
-
-  /* ---------------- 3. 给区块打标记，突出建议与话术 ---------------- */
-
-  var BLOCK_KIND = [
-    { match: '原文片段', cls: 'block-snippet' },
-    { match: '问题解释', cls: 'block-explain' },
-    { match: '法律依据', cls: 'block-basis' },
-    { match: '修改建议', cls: 'block-fix' },
-    { match: '谈判话术', cls: 'block-script' },
-  ];
-
-  function decorateFindings() {
-    $$('.finding').forEach(function (finding) {
-      finding.classList.add('is-open');
-      var head = $('.finding-head', finding);
-      if (head) {
-        head.setAttribute('aria-expanded', 'true');
-        head.setAttribute('title', '点击展开 / 收起本条');
-      }
-      $$('.block', finding).forEach(function (block) {
-        var label = $('.block-label', block);
-        var text = label ? label.textContent.trim() : '';
-
-        BLOCK_KIND.forEach(function (kind) {
-          if (text.indexOf(kind.match) >= 0) block.classList.add(kind.cls);
-        });
-
-        if (block.classList.contains('block-script')) {
-          var copy = $('.copy-btn', block);
-          if (copy) copy.classList.add('copy-btn-strong');
-          if (label && !$('.block-hint', label)) {
-            var hint = doc.createElement('span');
-            hint.className = 'block-hint no-print';
-            hint.textContent = '可直接复制';
-            label.appendChild(hint);
-          }
-        }
-      });
-    });
-  }
-
-  /* ---------------- 4. 报告导航 + 汇总区 ---------------- */
-
-  function collectFindings() {
-    return $$('#findings .finding').map(function (el) {
-      var card = {
-        level: el.getAttribute('data-level') || 'notice',
-        name: ($('.finding-name', el) || {}).textContent || '',
-        fix: ($('.fix', el) || {}).textContent || '',
-        script: '',
-      };
-      var box = $('.script-box p', el);
-      if (box) card.script = box.textContent.trim();
-      return card;
-    });
-  }
-
-  function makeButton(label, copyText, className) {
-    var btn = doc.createElement('button');
-    btn.type = 'button';
-    btn.className = className || 'copy-btn-strong';
-    btn.textContent = label;
-    btn.setAttribute('data-copy', copyText);
-    btn.classList.add('no-print');
-    return btn;
-  }
-
-  function buildAggregate(id, title, sub, items, pick, buttonLabel, hintText) {
-    var sec = doc.createElement('section');
-    sec.className = 'agg-sec';
-    sec.id = id;
-
-    var h = doc.createElement('h3');
-    h.className = 'section-title';
-    h.textContent = title;
-
-    /* 提示只在汇总区标题上出现一次，条目里不再重复 */
-    if (hintText) {
-      var hint = doc.createElement('span');
-      hint.className = 'section-hint no-print';
-      hint.textContent = hintText;
-      h.appendChild(hint);
-    }
-
-    var s = doc.createElement('span');
-    s.className = 'section-sub';
-    s.textContent = sub;
-    h.appendChild(s);
-    sec.appendChild(h);
-
-    var list = doc.createElement('div');
-    list.className = 'agg-list';
-
-    items.forEach(function (item, i) {
-      var row = doc.createElement('div');
-      row.className = 'agg-item';
-      row.setAttribute('data-level', item.level);
-
-      var head = doc.createElement('div');
-      head.className = 'agg-head';
-
-      var idx = doc.createElement('span');
-      idx.className = 'idx';
-      idx.textContent = String(i + 1).padStart(2, '0');
-
-      var badge = doc.createElement('span');
-      badge.className = 'badge ' + item.level;
-      badge.textContent = LEVEL_TEXT[item.level] || '注意';
-
-      var name = doc.createElement('h4');
-      name.textContent = item.name;
-
-      head.appendChild(idx);
-      head.appendChild(badge);
-      head.appendChild(name);
-      row.appendChild(head);
-
-      var p = doc.createElement('p');
-      p.className = 'agg-text';
-      p.textContent = pick(item);
-      row.appendChild(p);
-
-      row.appendChild(makeButton(buttonLabel, pick(item)));
-      list.appendChild(row);
-    });
-
-    sec.appendChild(list);
-    return sec;
-  }
-
-  function removeAggregate() {
-    $$('.agg-sec').forEach(function (el) { el.parentNode.removeChild(el); });
-  }
-
-  function buildReports() {
-    var findings = collectFindings();
-    var sheet = $('#report-sheet');
-    var foot = $('.sheet-foot');
-    if (!sheet || !foot) return;
-
-    removeAggregate();
-    if (!findings.length) return;
-
-    var fixes = buildAggregate(
-      'sec-fixes',
-      '四、逐条修改建议',
-      '把每一句替换成下面的写法，风险即刻消除',
-      findings,
-      function (it) { return it.fix; },
-      '复制建议'
-    );
-
-    var scripts = buildAggregate(
-      'sec-scripts',
-      '五、谈判话术',
-      '点「复制」直接发给对方，不用自己想措辞',
-      findings,
-      function (it) { return it.script; },
-      '复制话术',
-      '可直接复制'
-    );
-
-    foot.parentNode.insertBefore(fixes, foot);
-    foot.parentNode.insertBefore(scripts, foot);
-  }
-
-  function buildNav() {
-    var view = $('#view-report');
-    if (!view || $('#report-nav')) return;
-
-    var nav = doc.createElement('nav');
-    nav.id = 'report-nav';
-    nav.className = 'rep-nav no-print';
-    nav.setAttribute('aria-label', '报告内导航');
-
-    var links = [
-      { label: '签前结论', target: 'conclusion' },
-      { label: '风险清单', target: 'sec-risks' },
-      { label: '修改建议', target: 'sec-fixes' },
-      { label: '谈判话术', target: 'sec-scripts' },
-    ];
-
-    links.forEach(function (item) {
-      var el = doc.createElement('a');
-      el.className = 'rep-nav-item';
-      el.textContent = item.label;
-
-      el.href = '#' + item.target;
-      el.setAttribute('data-nav', item.target);
-      el.addEventListener('click', function (e) {
-        e.preventDefault();
-        /* 跳到建议 / 话术时先把风险卡全部展开，避免看到收起的空块 */
-        setAllOpen(true);
-        var target = doc.getElementById(item.target);
-        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-      nav.appendChild(el);
-    });
-
-    var actions = doc.createElement('div');
-    actions.className = 'rep-nav-actions';
-
-    [
-      { id: 'btn-open-all', label: '全部展开' },
-      { id: 'btn-close-all', label: '全部收起' },
-    ].forEach(function (cfg) {
-      var b = doc.createElement('button');
-      b.type = 'button';
-      b.id = cfg.id;
-      b.className = 'rep-nav-btn';
-      b.textContent = cfg.label;
-      actions.appendChild(b);
-    });
-    nav.appendChild(actions);
-
-    var toolbar = $('.report-toolbar', view);
-    if (toolbar && toolbar.nextSibling) view.insertBefore(nav, toolbar.nextSibling);
-    else view.insertBefore(nav, view.firstChild);
-  }
-
-  function tagRiskHeading() {
-    var heads = $$('#view-report .section-title');
-    heads.forEach(function (h) {
-      if (h.textContent.indexOf('风险条款明细') >= 0) h.id = 'sec-risks';
-      if (h.textContent.indexOf('原文对照') >= 0) h.id = 'sec-source';
-    });
-  }
-
-  function refreshReport() {
-    tagRiskHeading();
-    buildNav();
-    decorateFindings();
-    buildReports();
-    syncExpandButtons();
   }
 
   /* ---------------- 4.5 .docx 本地读取（ZIP + DecompressionStream + DOMParser） ---------------- */
@@ -1145,19 +868,6 @@
     }).observe(body, { childList: true, subtree: true });
   }
 
-  /* ---------------- 6. 监听报告重绘 ---------------- */
-
-  function observeReport() {
-    var findings = $('#findings');
-    if (!findings) return;
-    var timer = null;
-    var observer = new MutationObserver(function () {
-      clearTimeout(timer);
-      timer = setTimeout(refreshReport, 30);
-    });
-    observer.observe(findings, { childList: true });
-  }
-
   function trackTopbar() {
     /* 顶栏是吸顶的，导航与锚点要避开它的高度 */
     var topbar = $('.topbar');
@@ -1173,9 +883,6 @@
     trackTopbar();
     bindDemo();
     bindDocxUpload();
-    refreshReport();
-    bindCollapse();
-    observeReport();
     observeDispute();
   }
 
