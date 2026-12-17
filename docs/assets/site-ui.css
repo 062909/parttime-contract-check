@@ -476,3 +476,8 @@
   .agg-item { break-inside: avoid; }
   .agg-text { font-size: 9.8pt; }
 }
+
+/* 层级：不用背景色（静态版资源后加载，此处覆盖） */
+.cap-card, .quick-demo, .step { background: transparent; }
+.rep-nav { background: transparent; }
+.rep-nav-item[data-nav="dispute"] { border-color: var(--line); color: var(--muted); }

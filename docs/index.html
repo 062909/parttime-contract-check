@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>兼职合同体检 · 大学生兼职/实习合同风险审查</title>
-  <meta name="description" content="粘贴兼职或实习合同、招聘信息，自动生成合同体检报告：标出红线与高风险条款，给出法律依据、修改建议和谈判话术。纯静态页面，规则引擎在浏览器内运行。" />
+  <meta name="description" content="拍照、上传或粘贴兼职/实习合同，30 秒给出「签前结论」：哪几条别签、怎么问、红线条款的法律依据与修改建议。纯静态页面，规则引擎在浏览器内运行。" />
   <!-- build:css -->
   <link rel="stylesheet" href="assets/app.css" />
   <link rel="stylesheet" href="assets/site-ui.css" />
@@ -59,69 +59,34 @@
     <nav class="tabs" id="tabs">
       <button class="tab is-active" data-view="input">① 录入合同</button>
       <button class="tab" data-view="report" disabled>② 体检报告</button>
-      <button class="tab" data-view="dispute" disabled>③ 纠纷模式</button>
     </nav>
   </header>
 
   <main class="shell">
     <!-- ============ 录入 ============ -->
     <section class="view is-active" id="view-input">
-      <div class="intro">
-        <h2>签之前，先给兼职合同做一次「体检」</h2>
-        <p class="hero-note">把兼职 / 实习合同或招聘信息贴进来，30 秒内标出红线条款，并给出<strong>逐条修改建议</strong>和<strong>可直接复制的谈判话术</strong>。</p>
-
-        <div class="cap-grid">
-          <div class="cap-card">
-            <span class="cap-no">01</span>
-            <h3>风险条款扫描</h3>
-            <p>27 条规则逐条比对（红线 8 / 高风险 16 / 注意 3），三级定位到原文</p>
-          </div>
-          <div class="cap-card">
-            <span class="cap-no">02</span>
-            <h3>逐条修改建议</h3>
-            <p>每条风险都给出「改成什么」，可以照抄进合同</p>
-          </div>
-          <div class="cap-card">
-            <span class="cap-no">03</span>
-            <h3>可复制的谈判话术</h3>
-            <p>一句话怎么跟对方谈，点「复制」就能发出去</p>
-          </div>
-          <div class="cap-card">
-            <span class="cap-no">04</span>
-            <h3>纠纷证据与仲裁材料</h3>
-            <p>证据清单、投诉渠道、仲裁申请书模板一次生成</p>
-          </div>
-        </div>
-
-        <ol class="steps">
-          <li class="step">
-            <span class="step-no">1</span>
-            <span><b>粘贴或传图</b><span class="step-text">贴文字，或上传合同照片</span></span>
-          </li>
-          <li class="step">
-            <span class="step-no">2</span>
-            <span><b>核对文字</b><span class="step-text">改错别字、补漏掉的条款</span></span>
-          </li>
-          <li class="step">
-            <span class="step-no">3</span>
-            <span><b>看体检报告</b><span class="step-text">风险、建议、话术、纠纷材料</span></span>
-          </li>
-        </ol>
-
-        <div class="quick-demo">
-          <button class="btn btn-primary btn-demo" id="btn-sample-report" type="button">先看样例报告</button>
-          <span class="quick-demo-hint">没有合同也能看效果：自动载入一份示例协议并生成完整报告</span>
-        </div>
+      <div class="hero-main">
+        <p class="hero-kicker">签之前 · 先扫一遍</p>
+        <h2 class="hero-title">拍照、上传或粘贴，先看「签前结论」</h2>
+        <p class="hero-lead">本地比对 27 条兼职 / 实习条款，直接告诉你哪几条别签、怎么问；完整报告、法条与话术放在后面。</p>
       </div>
 
-      <div class="editor-card">
+      <div class="editor-card editor-card--primary">
+        <div class="capture-row no-print">
+          <button class="btn btn-capture" id="btn-camera" type="button">拍照识别</button>
+          <button class="btn btn-capture-secondary" id="btn-pick" type="button">相册 / 文件</button>
+          <button class="btn btn-link" id="btn-paste-focus" type="button">直接粘贴文字 ↓</button>
+          <input type="file" id="camera-input" accept="image/*" capture="environment" hidden />
+          <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp,.docx" multiple hidden />
+        </div>
+        <p class="capture-hint">手机可直接拍照；电脑可选图片或 <strong>.docx</strong>。图片在本地识别，识别完先让你核对文字，再开始扫描。</p>
+
         <div class="upload-panel no-print" id="upload-panel">
-          <div class="drop-zone" id="drop-zone" role="button" tabindex="0" aria-label="上传合同照片或截图">
-            <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp,.docx,.doc" multiple hidden />
+          <div class="drop-zone drop-zone--slim" id="drop-zone" role="button" tabindex="0" aria-label="上传合同照片、截图或 .docx">
             <span class="dz-icon" aria-hidden="true">＋</span>
             <div class="dz-text">
-              <p class="dz-title">把合同照片、截图或 <strong>.docx</strong> 拖到这里，或 <span class="dz-link">点选文件</span></p>
-              <p class="dz-hint">图片 jpg / png / webp（单张 ≤ 10MB，最多 6 张）· Word 文件 .docx 直接读取正文 · .doc 请先另存为 .docx</p>
+              <p class="dz-title">也可以把照片 / 截图 / <strong>.docx</strong> 拖到这里，或 <span class="dz-link">点选文件</span></p>
+              <p class="dz-hint">jpg / png / webp（单张 ≤ 10MB，最多 6 张）· Word 直接读正文 · .doc 请先另存为 .docx</p>
             </div>
           </div>
           <div class="ocr-banner" id="ocr-banner" hidden></div>
@@ -129,20 +94,22 @@
           <div class="thumbs" id="thumbs"></div>
         </div>
 
-        <div class="editor-head">
-          <label for="contract-text">合同 / 招聘信息原文（可编辑）</label>
-          <span class="counter" id="char-count">0 字</span>
-        </div>
-        <textarea id="contract-text" spellcheck="false" placeholder="在这里粘贴合同全文，或招聘信息中关于薪资、押金、试用期、加班的描述……&#10;&#10;例如：&#10;三、乙方入职时须缴纳工服押金 200 元，押金在离职时退还。&#10;六、乙方迟到 10 分钟以上每次罚款 50 元。"></textarea>
+        <div class="paste-block" id="paste-block">
+          <div class="editor-head">
+            <label for="contract-text">或者直接粘贴 / 编辑合同文字<span class="label-sub">Word 内容也可以复制进来</span></label>
+            <span class="counter" id="char-count">0 字</span>
+          </div>
+          <textarea id="contract-text" spellcheck="false" placeholder="在这里粘贴合同全文，或招聘信息中关于薪资、押金、试用期、加班的描述……&#10;&#10;例如：&#10;三、乙方入职时须缴纳工服押金 200 元，押金在离职时退还。&#10;六、乙方迟到 10 分钟以上每次罚款 50 元。"></textarea>
 
-        <div class="samples" id="samples">
-          <span class="samples-label">没有现成合同？试试内置样例：</span>
-          <div class="samples-list" id="samples-list"></div>
+          <div class="samples" id="samples">
+            <span class="samples-label">没有现成合同？点一份内置样例载入：</span>
+            <div class="samples-list" id="samples-list"></div>
+          </div>
         </div>
 
         <div class="editor-actions">
           <button class="btn btn-ghost" id="btn-clear">清空</button>
-          <button class="btn btn-primary" id="btn-analyze">
+          <button class="btn btn-primary btn-analyze-main" id="btn-analyze">
             <span class="btn-label">开始体检</span>
             <span class="btn-loading" hidden>正在比对 27 条规则…</span>
           </button>
@@ -150,22 +117,67 @@
         <div class="error-box" id="error-box" hidden></div>
       </div>
 
-      <div class="hint-grid">
-        <div class="hint">
-          <h3>这版能查什么</h3>
-          <p>押金收费、扣证件、试用期无薪或超长、薪资模糊、不签书面协议、放弃社保、工伤自负、迟到罚款、离职扣薪、竞业限制、肖像与版权条款、自动续约、口头承诺、中介费、强制加班、违约金、单方调岗等 25 类。</p>
+      <div class="home-secondary">
+        <div class="quick-demo">
+          <button class="btn btn-ghost btn-demo" id="btn-sample-report" type="button">先看样例报告</button>
+          <span class="quick-demo-hint">没有合同也能看效果：自动载入一份示例协议并生成完整报告</span>
         </div>
-        <div class="hint">
-          <h3>图片识别说明</h3>
-          <p>使用浏览器端 Tesseract.js（chi_sim + eng）识别，不调用付费接口。识别引擎脚本随本站提供，中英文语言包在<strong>第一次上传图片时</strong>才从 CDN 下载并缓存，因此纯文字功能完全离线可用。手写体、严重反光或倾斜的照片可能识别不出字，会给出明确提示，可换图重试或直接手打。</p>
+
+        <div class="cap-grid">
+          <div class="cap-card">
+            <span class="cap-no">01</span>
+            <h3>签前结论</h3>
+            <p>先给最重要的 3 条，配一句「怎么问」</p>
+          </div>
+          <div class="cap-card">
+            <span class="cap-no">02</span>
+            <h3>风险条款扫描</h3>
+            <p>27 条规则逐条比对（红线 8 / 高风险 16 / 注意 3）</p>
+          </div>
+          <div class="cap-card">
+            <span class="cap-no">03</span>
+            <h3>逐条修改建议</h3>
+            <p>每条风险都给出「改成什么」，可以照抄进合同</p>
+          </div>
+          <div class="cap-card">
+            <span class="cap-no">04</span>
+            <h3>签前 3 件事</h3>
+            <p>可复制、可打印的摘要，谈之前先看这三条</p>
+          </div>
         </div>
-        <div class="hint">
-          <h3>适用边界</h3>
-          <p>大学生勤工助学多数情形不认定为劳动关系（劳部发〔1995〕309 号第 12 条），报告中的劳动法条文按「参照适用」理解。规则匹配可能漏判，重大纠纷请咨询 12348 法律援助。</p>
-        </div>
-        <div class="hint">
-          <h3>隐私</h3>
-          <p>纯前端运行：没有后端、没有数据库、没有访问日志，合同文本只存在于当前页面的内存里，刷新或关闭即清除。图片也同样只在本地参与识别。</p>
+
+        <ol class="steps">
+          <li class="step">
+            <span class="step-no">1</span>
+            <span><b>拍照或粘贴</b><span class="step-text">手机拍照，或把文字粘进来</span></span>
+          </li>
+          <li class="step">
+            <span class="step-no">2</span>
+            <span><b>核对文字</b><span class="step-text">改错别字、补漏掉的条款</span></span>
+          </li>
+          <li class="step">
+            <span class="step-no">3</span>
+            <span><b>看签前结论</b><span class="step-text">3 条重点 + 怎么问，再展开完整报告</span></span>
+          </li>
+        </ol>
+
+        <div class="hint-grid">
+          <div class="hint">
+            <h3>这版能查什么</h3>
+            <p>押金收费、扣证件、试用期无薪或超长、薪资模糊、不签书面协议、放弃社保、工伤自负、迟到罚款、离职扣薪、竞业限制、肖像与版权条款、自动续约、口头承诺、中介费、强制加班、违约金、单方调岗等 27 类。</p>
+          </div>
+          <div class="hint">
+            <h3>图片识别说明</h3>
+            <p>使用浏览器端 Tesseract.js（chi_sim + eng）识别，不调用付费接口。识别引擎脚本随本站提供，中英文语言包在<strong>第一次上传图片时</strong>才从 CDN 下载并缓存，因此纯文字功能完全离线可用。手写体、严重反光或倾斜的照片可能识别不出字，会给出明确提示，可换图重试或直接手打。</p>
+          </div>
+          <div class="hint">
+            <h3>适用边界</h3>
+            <p>大学生勤工助学多数情形不认定为劳动关系（劳部发〔1995〕309 号第 12 条），报告中的劳动法条文按「参照适用」理解。规则匹配可能漏判，重大纠纷请咨询 12348 法律援助。</p>
+          </div>
+          <div class="hint">
+            <h3>隐私</h3>
+            <p>纯前端运行：没有后端、没有数据库、没有访问日志，合同文本只存在于当前页面的内存里，刷新或关闭即清除。图片也同样只在本地参与识别。</p>
+          </div>
         </div>
       </div>
     </section>
@@ -177,7 +189,6 @@
         <div class="spacer"></div>
         <button class="btn btn-ghost" id="btn-copy-all">复制全部话术</button>
         <button class="btn btn-ghost" id="btn-print">打印 / 存为 PDF</button>
-        <button class="btn btn-primary" id="btn-to-dispute">进入纠纷模式 →</button>
       </div>
 
       <article class="sheet" id="report-sheet">
@@ -196,30 +207,75 @@
           </div>
         </div>
 
+        <!-- 签前结论：报告首屏唯一重点 -->
+        <section class="conclusion" id="conclusion">
+          <h3 class="conclusion-title">签前结论</h3>
+          <p class="conclusion-line" id="conclusion-line"></p>
+          <div class="conclusion-cards" id="conclusion-cards"></div>
+        </section>
+
+        <div class="informal-hint" id="informal-hint" hidden></div>
+
         <div class="stat-row" id="stat-row"></div>
         <div class="verdict" id="verdict"></div>
-        <div class="informal-hint" id="informal-hint" hidden></div>
         <div class="manual-check" id="manual-check"></div>
 
         <div class="notes" id="report-notes"></div>
 
-        <h3 class="section-title">一、风险条款明细<span class="section-sub" id="detail-sub"></span></h3>
+        <h3 class="section-title">一、完整风险明细<span class="section-sub" id="detail-sub"></span></h3>
         <div class="findings" id="findings"></div>
 
-        <h3 class="section-title">二、原文对照<span class="section-sub">高亮处即命中的风险语句</span></h3>
+        <h3 class="section-title">二、HR 常见拒绝<span class="section-sub">几句低冲突的回应，可以直接照读</span></h3>
+        <div class="hr-list" id="hr-list">
+          <div class="hr-item">
+            <p class="hr-say">「这是标准模板，不能改。」</p>
+            <p class="hr-reply">我只改这一条，其他都不动：把押金 / 扣证那句删掉，改完我们再签。</p>
+          </div>
+          <div class="hr-item">
+            <p class="hr-say">「不签就别来。」</p>
+            <p class="hr-reply">我很想来，所以更想把这两条写清楚——押金不交、工资按约定日期发，写进协议我马上签。</p>
+          </div>
+          <div class="hr-item">
+            <p class="hr-say">「先交培训费，入职就退。」</p>
+            <p class="hr-reply">培训费我先不交；公司真出钱培训，可以约定服务期和违约金，我按没做满的部分承担。</p>
+          </div>
+          <div class="hr-item">
+            <p class="hr-say">「别人都这么签。」</p>
+            <p class="hr-reply">别人怎么签是别人的选择，我只想对自己的钱负责。这条按法律规定改一下，对双方都更稳。</p>
+          </div>
+          <div class="hr-item">
+            <p class="hr-say">「兼职不用签合同。」</p>
+            <p class="hr-reply">那至少要有一页书面协议或书面确认，把工时、时薪、发薪日写清楚，我才能安心开始。</p>
+          </div>
+        </div>
+
+        <h3 class="section-title">三、原文对照<span class="section-sub">高亮处即命中的风险语句</span></h3>
         <div class="source-tools no-print">
           <button class="btn btn-mini" id="btn-toggle-source">切换纯文本</button>
         </div>
         <pre class="source-text" id="source-text"></pre>
 
+        <!-- 分享 / 保存：签前 3 件事 -->
+        <section class="share-block" id="share-block">
+          <div class="share-head">
+            <h4>签前 3 件事</h4>
+            <div class="share-actions no-print">
+              <button class="btn btn-mini" id="btn-copy-summary" type="button">复制摘要</button>
+              <button class="btn btn-mini" id="btn-print-share" type="button">打印 / 存为 PDF</button>
+            </div>
+          </div>
+          <div class="share-card" id="share-card"></div>
+        </section>
+
         <div class="sheet-foot">
-          <p>本报告由浏览器内规则引擎自动生成，共比对 27 条风险规则。报告不构成法律意见；条文号标注「需人工确认」的，请以官方发布文本为准。</p>
+          <p>本报告由浏览器内规则引擎自动生成，共比对 27 条风险规则。报告不构成法律意见。</p>
+          <p class="more-link no-print">已经发生纠纷？<button class="link-btn" id="btn-to-dispute-bottom" type="button">查看证据清单 · 投诉渠道 · 仲裁模板 →</button></p>
           <p class="sign">体检机构：OfferCheck 规则引擎 ｜ 报告编号 <span id="report-id">--</span></p>
         </div>
       </article>
     </section>
 
-    <!-- ============ 纠纷 ============ -->
+    <!-- ============ 纠纷（次级入口，不参与主导航） ============ -->
     <section class="view" id="view-dispute">
       <div class="report-toolbar no-print">
         <button class="btn btn-ghost" id="btn-dispute-back">← 回到报告</button>

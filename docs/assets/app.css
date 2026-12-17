@@ -712,3 +712,200 @@ pre.template {
   .channel { break-inside: avoid; }
   a { text-decoration: none; color: #000; }
 }
+
+/* ============================================================
+   签前体检 · 信息层级（只用字号 / 字重 / 位置 / 留白 / 细线，不用背景色）
+   ============================================================ */
+
+/* ---------- 首页首屏：首要功能 = 录入 ---------- */
+.hero-main { margin: 6px 0 18px; }
+.hero-kicker {
+  font-size: 12.5px; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 8px;
+}
+.hero-title {
+  font-family: var(--serif);
+  font-size: 32px; line-height: 1.28; letter-spacing: -.01em;
+  margin-bottom: 10px;
+}
+.hero-lead { font-size: 15px; line-height: 1.7; color: #4c5158; max-width: 46em; }
+
+.editor-card--primary { padding: 20px 20px 18px; }
+
+.capture-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px;
+  padding-bottom: 12px; border-bottom: 1px solid var(--line);
+}
+.btn-capture {
+  font-size: 15.5px; padding: 12px 22px; border-radius: 3px;
+  background: var(--red); border: 1px solid var(--red); color: #fff;
+  font-weight: 600; letter-spacing: .02em;
+}
+.btn-capture:hover { background: #952d24; border-color: #952d24; }
+.btn-capture-secondary {
+  font-size: 14.5px; padding: 11px 18px; border-radius: 3px;
+  background: transparent; color: var(--ink); border: 1px solid var(--ink);
+}
+.btn-capture-secondary:hover { border-color: var(--red); color: var(--red); }
+.btn-link {
+  background: none; border: none; padding: 8px 2px;
+  font-size: 13.5px; color: var(--muted); text-decoration: underline;
+  text-underline-offset: 4px; cursor: pointer;
+}
+.btn-link:hover { color: var(--ink); }
+.capture-hint { font-size: 12.5px; color: var(--faint); line-height: 1.65; margin: 10px 0 12px; }
+
+.drop-zone--slim { padding: 11px 14px; background: transparent; border-style: dashed; }
+.drop-zone--slim .dz-icon { width: 28px; height: 28px; font-size: 15px; }
+
+.paste-block { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.label-sub { display: block; font-family: var(--sans); font-weight: 400; font-size: 12.5px; color: var(--faint); margin-top: 2px; }
+.paste-block textarea { min-height: 220px; }
+.btn-analyze-main { font-size: 15.5px; padding: 12px 26px; }
+
+.home-secondary {
+  margin-top: 34px; padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+.home-secondary .quick-demo { margin-bottom: 22px; }
+
+/* ---------- 报告首屏：签前结论 ---------- */
+.conclusion { margin: 18px 0 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+.conclusion-title {
+  font-family: var(--serif); font-size: 22px; margin-bottom: 6px;
+}
+.conclusion-line {
+  font-size: 15.5px; line-height: 1.7; font-weight: 600;
+  padding-bottom: 12px; margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.conclusion-cards { display: grid; gap: 12px; }
+.conclusion-card {
+  border: 1px solid var(--line); border-left: 3px solid var(--line);
+  padding: 13px 15px 12px;
+}
+.conclusion-card[data-level="red"] { border-left-color: var(--red); }
+.conclusion-card[data-level="high"] { border-left-color: var(--high); }
+.conclusion-card[data-level="notice"] { border-left-color: var(--notice); }
+.cc-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.cc-no {
+  font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums;
+  border: 1px solid var(--line); width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center;
+}
+.cc-name { font-family: var(--serif); font-weight: 700; font-size: 15.5px; }
+.cc-quote {
+  font-size: 14px; line-height: 1.7; color: #3f444b;
+  padding-left: 10px; border-left: 2px solid var(--line); margin-bottom: 8px;
+}
+.cc-why, .cc-ask { font-size: 13.5px; line-height: 1.75; margin-top: 6px; }
+.cc-why span, .cc-ask span {
+  display: inline-block; min-width: 3.2em; margin-right: 6px;
+  font-size: 12px; letter-spacing: .04em; color: var(--muted);
+}
+.cc-ask { color: var(--ink); }
+.cc-copy { margin-top: 9px; }
+.cc-empty { font-size: 14px; line-height: 1.75; color: #4c5158; }
+
+/* ---------- HR 常见拒绝 ---------- */
+.hr-list { border-top: 1px solid var(--line); }
+.hr-item { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.hr-say { font-size: 14px; line-height: 1.7; color: var(--muted); }
+.hr-reply { font-size: 14px; line-height: 1.75; margin-top: 5px; }
+.hr-reply::before {
+  content: "可以这样回："; font-size: 12.5px; color: var(--muted);
+  margin-right: 4px;
+}
+
+/* ---------- 分享 / 保存 ---------- */
+.share-block { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--line); }
+.share-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.share-head h4 { font-family: var(--serif); font-size: 19px; }
+.share-actions { display: flex; gap: 8px; }
+.share-card { margin-top: 12px; border: 1px solid var(--line); padding: 16px 18px; }
+.share-title { font-family: var(--serif); font-size: 16px; margin-bottom: 8px; }
+.share-list { margin: 0; padding-left: 20px; }
+.share-list li { font-size: 13.8px; line-height: 1.75; padding: 4px 0; }
+.share-foot { margin-top: 10px; font-size: 12px; color: var(--faint); }
+
+.more-link { font-size: 13.5px; color: var(--muted); margin-top: 12px; }
+.link-btn {
+  background: none; border: none; padding: 0; cursor: pointer;
+  font-size: 13.5px; color: var(--red); text-decoration: underline; text-underline-offset: 3px;
+}
+
+/* ---------- 去掉层级用的背景色（保留纸张/页面底色） ---------- */
+.verdict { background: transparent; border: 1px solid var(--line); border-left: 4px solid var(--ink); }
+.manual-check { background: transparent; }
+.informal-hint { background: transparent; }
+.drop-zone, .drop-zone:hover, .drop-zone:focus-visible, .drop-zone.is-over { background: transparent; }
+.ocr-banner { background: transparent; }
+.cap-card { background: transparent; }
+.quick-demo { background: transparent; }
+
+/* ---------- 手机端：不缩字号，靠换行 / 堆叠 / 折叠 ---------- */
+@media (max-width: 430px) {
+  html, body { overflow-x: hidden; }
+  .topbar { flex-wrap: wrap; gap: 10px; }
+  .brand-text h1 { font-size: 22px; }
+  .brand-text p { font-size: 12.5px; line-height: 1.6; }
+  .tabs { width: 100%; }
+  .tab { font-size: 14px; min-height: 44px; flex: 1; }
+  .shell { padding-left: 14px; padding-right: 14px; }
+  .hero-title { font-size: 24px; line-height: 1.35; }
+  .hero-lead { font-size: 14.5px; line-height: 1.75; }
+  .hero-kicker, .capture-hint { font-size: 12.5px; }
+  .editor-card, .editor-card--primary { padding: 14px; }
+  .capture-row { gap: 10px; }
+  .btn-capture, .btn-capture-secondary { flex: 1 1 100%; min-height: 48px; font-size: 15px; }
+  .btn-link { width: 100%; text-align: left; min-height: 44px; font-size: 14px; }
+  .btn, .btn-mini { font-size: 14px; min-height: 44px; padding: 10px 16px; }
+  .dz-title { font-size: 14px; line-height: 1.6; }
+  .dz-hint, .counter, .samples-label, .quick-demo-hint, .notes p, .meta-line, .share-foot { font-size: 12.5px; line-height: 1.7; }
+  textarea { font-size: 14px; line-height: 1.75; min-height: 200px; }
+  .editor-actions { flex-wrap: wrap; }
+  .btn-analyze-main { width: 100%; order: -1; }
+  .home-secondary { margin-top: 26px; padding-top: 18px; }
+  .conclusion-title { font-size: 20px; }
+  .conclusion-line { font-size: 15px; line-height: 1.7; }
+  .cc-name { font-size: 15px; }
+  .cc-quote, .cc-why, .cc-ask, .hr-say, .hr-reply { font-size: 14px; line-height: 1.75; }
+  .cc-quote { padding-left: 0; border-left: none; }
+  .section-title { font-size: 20px; line-height: 1.45; flex-wrap: wrap; }
+  .section-sub { font-size: 12.5px; line-height: 1.6; }
+  .share-head h4 { font-size: 20px; }
+  .share-list li { font-size: 14px; line-height: 1.75; }
+  .sheet { padding: 16px 14px; }
+  .sheet-head { flex-wrap: wrap; gap: 12px; }
+  .score-block { width: 100%; justify-content: flex-start; }
+  .report-toolbar { flex-wrap: wrap; gap: 8px; }
+  .report-toolbar .btn { flex: 1 1 auto; }
+  .findings .finding-head { flex-wrap: wrap; }
+  .finding-name { flex: 1 1 100%; }
+  .manual-list { grid-template-columns: 1fr; }
+  .manual-list li { font-size: 14px; line-height: 1.75; }
+  .share-actions { width: 100%; }
+  .share-actions .btn { flex: 1; }
+}
+
+@media (max-width: 360px) {
+  .hero-title { font-size: 22px; }
+  .brand-text h1 { font-size: 20px; }
+  .btn-capture, .btn-capture-secondary { font-size: 14px; }
+  .cc-why span, .cc-ask span { min-width: 100%; margin-bottom: 2px; }
+}
+
+/* 手机端报告首屏：压缩页头，给「签前结论」让位（不缩小正文字号） */
+@media (max-width: 430px) {
+  .sheet { padding: 14px 13px; }
+  .sheet-head { gap: 8px; align-items: flex-start; }
+  .sheet-title h2 { font-size: 20px; line-height: 1.4; }
+  .sheet-title .kicker { font-size: 11px; }
+  .meta-line { font-size: 12.5px; line-height: 1.65; margin-top: 4px; }
+  .score-block { width: auto; margin-left: auto; }
+  .score-ring { width: 62px; height: 62px; }
+  .score-num { font-size: 26px; }
+  .grade-stamp { margin-top: 5px; font-size: 12.5px; }
+  .conclusion { margin-top: 10px; padding-top: 10px; }
+  .conclusion-line { padding-bottom: 9px; margin-bottom: 9px; }
+}

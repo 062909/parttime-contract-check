@@ -195,6 +195,66 @@
       </ol>`;
   }
 
+  /* ---------------- 签前结论 / 分享摘要 ---------------- */
+  function conclusionLine(report) {
+    const c = report.meta.counts;
+    if (!report.meta.total) return '未命中已知风险，仍需人工核对 6 项。';
+    if (c.red > 0) return `不建议直接签：先要求删除或修改这 ${c.red} 条红线。`;
+    if (c.high > 0) return `建议先问清这 ${c.high} 条高风险再签。`;
+    return `可以签，但建议补明确这 ${c.notice} 条。`;
+  }
+
+  function shortQuote(f) {
+    const t = (f.snippets && f.snippets[0] && f.snippets[0].text) || '';
+    return t.length > 80 ? `${t.slice(0, 80)}…` : t;
+  }
+
+  function shortWhy(f) {
+    const t = f.explain || '';
+    const cut = t.split('。')[0];
+    return (cut || t).slice(0, 120);
+  }
+
+  function renderConclusion(report) {
+    $('#conclusion-line').textContent = conclusionLine(report);
+    const top = report.findings.slice(0, 3);
+    $('#conclusion-cards').innerHTML = top.length
+      ? top.map((f, i) => `
+        <div class="conclusion-card" data-level="${f.level}">
+          <div class="cc-head">
+            <span class="cc-no">${i + 1}</span>
+            <span class="badge ${f.level}">${LEVEL_TEXT[f.level]}</span>
+            <span class="cc-name">${esc(f.name)}</span>
+          </div>
+          <p class="cc-quote">${esc(shortQuote(f))}</p>
+          <p class="cc-why"><span>为什么</span>${esc(shortWhy(f))}</p>
+          <p class="cc-ask"><span>怎么问</span>${esc(f.script)}</p>
+          <button class="btn btn-mini no-print cc-copy" type="button" data-copy="${esc(f.script)}">复制这句</button>
+        </div>`).join('')
+      : `<p class="cc-empty">没有命中已知风险条款。请按下面的 6 项清单核对：培训费谁付、工时与加班、请假休息、押金 / 扣证、工资发放、离职条件。</p>`;
+  }
+
+  function shareLines(report) {
+    const top = report.findings.slice(0, 3);
+    if (!top.length) {
+      return [
+        '1. 确认谁付培训费：公司承担才正常，不交「入职就退」的培训费。',
+        '2. 确认工时与发薪：每天几小时、每小时多少钱、每月几号发。',
+        '3. 确认押金与证件：不交押金、不交身份证原件、离职条件写清楚。',
+      ];
+    }
+    return top.map((f, i) => `${i + 1}. 【${LEVEL_TEXT[f.level]}】${f.name}：${f.fix}`);
+  }
+
+  function renderShare(report) {
+    const lines = shareLines(report);
+    state.shareText = `签前 3 件事\n${lines.join('\n')}`;
+    $('#share-card').innerHTML = `
+      <p class="share-title">签前 3 件事</p>
+      <ol class="share-list">${lines.map((l) => `<li>${esc(l.replace(/^\d+\.\s*/, ''))}</li>`).join('')}</ol>
+      <p class="share-foot">兼职合同体检 · 27 条规则本地比对 · 不构成法律意见</p>`;
+  }
+
   function verdictText(report) {
     const c = report.meta.counts;
     if (!report.meta.total) {
@@ -288,6 +348,8 @@
       <div class="stat total"><span class="num">${m.total}</span><span class="label">命中条款总数</span></div>`;
 
     $('#verdict').innerHTML = verdictText(report);
+    renderConclusion(report);
+    renderShare(report);
 
     /* 口语/招聘聊天输入提示：规则按合同条款匹配，可能漏判 */
     const hint = $('#informal-hint');
@@ -467,11 +529,13 @@
     const el = $('#ocr-banner');
     if (!msg) {
       el.hidden = true;
-      el.textContent = '';
+      el.innerHTML = '';
       return;
     }
-    el.textContent = msg;
     el.classList.toggle('is-error', !!isError);
+    el.innerHTML = esc(msg) + (isError
+      ? ' <button class="btn btn-mini" type="button" data-paste-guide>改为粘贴文字</button>'
+      : '');
     el.hidden = false;
   }
 
@@ -731,8 +795,17 @@
       if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) e.preventDefault();
     });
 
-    $('#thumbs').addEventListener('click', (e) => {
-      const removeBtn = e.target.closest('[data-remove]');
+    /* OCR 失败时引导改用手动粘贴 */
+    const ocrBanner = $('#ocr-banner');
+    if (ocrBanner) {
+      ocrBanner.addEventListener('click', (e) => {
+        if (!e.target.closest('[data-paste-guide]')) return;
+        ta.focus();
+        ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    }
+
+    $('#thumbs').addEventListener('click', (e) => {      const removeBtn = e.target.closest('[data-remove]');
       if (removeBtn) {
         removeOcrItem(removeBtn.getAttribute('data-remove'));
         return;
@@ -775,12 +848,42 @@
     $('#btn-print').addEventListener('click', () => window.print());
     $('#btn-print-dispute').addEventListener('click', () => window.print());
 
-    $('#btn-to-dispute').addEventListener('click', () => {
+    $('#btn-to-dispute-bottom').addEventListener('click', () => {
       switchView('dispute');
       enableTabs();
-      document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('is-active', t.dataset.view === 'dispute'));
       loadDispute();
     });
+
+    /* 拍照 / 相册 / 聚焦粘贴：录入区三个入口 */
+    const cameraInput = $('#camera-input');
+    if (cameraInput) {
+      $('#btn-camera').addEventListener('click', () => {
+        if (!state.ocrReady) {
+          setOcrBanner('图片识别暂不可用，可以先粘贴文字；或执行 npm install 后重启服务。', true);
+          return;
+        }
+        cameraInput.click();
+      });
+      cameraInput.addEventListener('change', () => {
+        addImageFiles(cameraInput.files);
+        cameraInput.value = '';
+      });
+    }
+    if ($('#btn-pick')) {
+      $('#btn-pick').addEventListener('click', () => fileInput.click());
+    }
+    if ($('#btn-paste-focus')) {
+      $('#btn-paste-focus').addEventListener('click', () => {
+        ta.focus();
+        ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    }
+
+    $('#btn-copy-summary').addEventListener('click', (e) => {
+      if (!state.shareText) return toast('请先生成体检报告');
+      copyText(state.shareText, e.currentTarget);
+    });
+    $('#btn-print-share').addEventListener('click', () => window.print());
 
     $('#btn-copy-all').addEventListener('click', (e) => {
       const text = allScriptsText();
@@ -860,5 +963,6 @@
   bind();
   loadSamples();
   checkOcrStatus();
-  $('#contract-text').focus();
+  /* 不自动聚焦文本框：移动端会把首屏滚过「拍照 / 上传」入口 */
+  try { $('#contract-text').focus({ preventScroll: true }); } catch (e) { /* 忽略 */ }
 })();

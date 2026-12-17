@@ -272,7 +272,7 @@
 
     var fixes = buildAggregate(
       'sec-fixes',
-      '三、逐条修改建议',
+      '四、逐条修改建议',
       '把每一句替换成下面的写法，风险即刻消除',
       findings,
       function (it) { return it.fix; },
@@ -281,7 +281,7 @@
 
     var scripts = buildAggregate(
       'sec-scripts',
-      '四、谈判话术',
+      '五、谈判话术',
       '点「复制」直接发给对方，不用自己想措辞',
       findings,
       function (it) { return it.script; },
@@ -303,34 +303,26 @@
     nav.setAttribute('aria-label', '报告内导航');
 
     var links = [
+      { label: '签前结论', target: 'conclusion' },
       { label: '风险清单', target: 'sec-risks' },
       { label: '修改建议', target: 'sec-fixes' },
       { label: '谈判话术', target: 'sec-scripts' },
-      { label: '纠纷材料', action: 'dispute' },
     ];
 
     links.forEach(function (item) {
-      var el = doc.createElement(item.action ? 'button' : 'a');
+      var el = doc.createElement('a');
       el.className = 'rep-nav-item';
       el.textContent = item.label;
 
-      if (item.action === 'dispute') {
-        el.type = 'button';
-        el.setAttribute('data-nav', 'dispute');
-        el.addEventListener('click', function () {
-          $('#btn-to-dispute').click();
-        });
-      } else {
-        el.href = '#' + item.target;
-        el.setAttribute('data-nav', item.target);
-        el.addEventListener('click', function (e) {
-          e.preventDefault();
-          /* 跳到建议 / 话术时先把风险卡全部展开，避免看到收起的空块 */
-          setAllOpen(true);
-          var target = doc.getElementById(item.target);
-          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
-      }
+      el.href = '#' + item.target;
+      el.setAttribute('data-nav', item.target);
+      el.addEventListener('click', function (e) {
+        e.preventDefault();
+        /* 跳到建议 / 话术时先把风险卡全部展开，避免看到收起的空块 */
+        setAllOpen(true);
+        var target = doc.getElementById(item.target);
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
       nav.appendChild(el);
     });
 
