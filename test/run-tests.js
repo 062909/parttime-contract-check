@@ -274,6 +274,66 @@ check('提前通知即可离职 → 不误报', () => {
   return '正确放行';
 });
 
+// ---------- 5b. 口语 / 招聘话术 ----------
+console.log('\n\x1b[1m[5b] 口语与人工核对\x1b[0m');
+
+/* 口语描述为改写样本（非用户原文）：无合同标记，含 6 项不合理要求 */
+const ORAL_SAMPLE = '这边是奶茶店招周末兼职，来了先干两天试岗，试岗没有工资，转正了再算。'
+  + '上班前有两天培训，培训的费用要自己先掏，说是公司规定。'
+  + '忙的时候不能请假，请假一天扣两百。'
+  + '下班时间不固定，老板说几点下班就几点下班，有时候还要随叫随到。'
+  + '来的时候押金先交三百，身份证原件也放店里，工资先压一个月，做满三个月才一起结。';
+
+check('口语描述命中：无薪试岗 / 自费培训 / 工时与请假 / 押金 / 扣证 / 压工资', () => {
+  const got = analyze(ORAL_SAMPLE).findings.map((f) => f.id);
+  const need = ['probation_unpaid', 'training_fee', 'forced_overtime', 'deposit', 'id_card', 'wage_withhold'];
+  const missing = need.filter((id) => !got.includes(id));
+  assert(!missing.length, `漏检：${missing.join(', ')}｜实际：${got.join(', ')}`);
+  return `命中 ${got.length} 条：${got.join(', ')}`;
+});
+check('口语输入标记为「可能漏判」，正式合同不标记', () => {
+  assert(analyze(ORAL_SAMPLE).meta.informalInput === true, '口语描述未标记');
+  const formal = '甲方（用人单位）：某公司\n乙方（劳动者）：张某\n合同期限自 2025 年 3 月 1 日起。';
+  assert(analyze(formal).meta.informalInput === false, '正式合同被误标为口语');
+  return '标记正确';
+});
+check('0 命中不再显示「基本健康」，改为需人工复核', () => {
+  const r = analyze(CLEAN_SAMPLE);
+  assert(r.meta.total === 0, `仍有命中：${r.findings.map((f) => f.id).join(', ')}`);
+  assert(/需人工复核/.test(r.meta.grade) && !/基本健康/.test(r.meta.grade), `等级文案异常：${r.meta.grade}`);
+  return `等级：${r.meta.grade}（分数仍为 ${r.meta.score}）`;
+});
+check('正式变体：自费岗前培训费 → 命中培训费', () => {
+  const got = analyze('乙方须在入职前自行承担岗前培训费 800 元，培训期间不支付报酬。').findings.map((f) => f.id);
+  assert(got.includes('training_fee'), `漏检：${got.join(', ')}`);
+  return '已命中';
+});
+check('正式变体：不得请假 + 请假扣钱 → 命中工时规则', () => {
+  const got = analyze('乙方在工作期间不得请假；确需请假的，每天扣 200 元。').findings.map((f) => f.id);
+  assert(got.includes('forced_overtime'), `漏检：${got.join(', ')}`);
+  return '已命中';
+});
+check('正式变体：身份证交公司 + 工资押一月 → 命中扣证与压工资', () => {
+  const got = analyze('乙方应将身份证原件交由甲方保管，工资押一个月，离职时一次结清。').findings.map((f) => f.id);
+  assert(got.includes('id_card') && got.includes('wage_withhold'), `漏检：${got.join(', ')}`);
+  return '已命中';
+});
+check('反例：公司承担培训费 → 不报培训费', () => {
+  const got = analyze('公司承担全部岗前培训费用，培训期间照发工资。').findings.map((f) => f.id);
+  assert(!got.includes('training_fee'), `误报：${got.join(', ')}`);
+  return '正确放行';
+});
+check('反例：加班按规定支付加班费 → 不报强制加班', () => {
+  const got = analyze('因业务需要加班的，公司按规定支付加班费：工作日 150%、休息日 200%。').findings.map((f) => f.id);
+  assert(!got.includes('forced_overtime'), `误报：${got.join(', ')}`);
+  return '正确放行';
+});
+check('反例：可以申请请假 + 工作时间协商确定 → 无命中', () => {
+  const r = analyze('乙方可以申请请假，工作时间由双方协商确定，每周不超过 24 小时。');
+  assert(r.findings.length === 0, `误报：${r.findings.map((f) => f.id).join(', ')}`);
+  return '正确放行';
+});
+
 // ---------- 6. 纠纷模式 ----------
 console.log('\n\x1b[1m[6] 纠纷模式\x1b[0m');
 check('证据清单 / 投诉渠道 / 仲裁模板齐备', () => {

@@ -177,10 +177,28 @@
   }
 
   /* ---------------- 报告渲染 ---------------- */
+  /* 0 命中不代表「健康」：规则库只匹配已知条款，必须人工核对这 6 项 */
+  const MANUAL_CHECK_ITEMS = [
+    ['谁付培训费', '培训费、服装费、体检费由谁承担？公司出钱且不设「做不满就赔」才正常。'],
+    ['工作时间 / 加班', '每天几小时、每周几天？加班要不要审批、有没有加班费？'],
+    ['请假与休息', '能不能请假、怎么请？有没有休息日、请假是否扣钱？'],
+    ['押金 / 扣证', '有没有押金、保证金、设备押金？身份证原件是否要交给公司？'],
+    ['工资发放', '多少钱一小时/一月、每月几号发、怎么发（转账还是现金）？'],
+    ['离职条件', '提前多久说、要不要公司同意、没做满是否扣钱？'],
+  ];
+
+  function renderManualCheck() {
+    $('#manual-check').innerHTML = `
+      <div class="manual-head">人工核对清单<span>规则库只能匹配文字，以下 6 项请自己确认</span></div>
+      <ol class="manual-list">
+        ${MANUAL_CHECK_ITEMS.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}
+      </ol>`;
+  }
+
   function verdictText(report) {
     const c = report.meta.counts;
     if (!report.meta.total) {
-      return '未命中已知风险条款。仍建议确认三件事：<strong>书面协议、明确的小时/日薪、明确的发薪日</strong>，并把口头承诺补进书面。';
+      return '<strong>未命中已知风险条款，需人工复核。</strong>规则库只能匹配已知的合同条款写法，无法判断口头承诺、聊天记录和实际履行情况。请对照下方 6 项核对清单逐条确认，并把口头承诺补进书面协议。';
     }
     const reds = report.findings.filter((f) => f.level === 'red').map((f) => f.name);
     let text = `共发现 <strong>${report.meta.total}</strong> 条风险条款：红线 ${c.red} 条、高风险 ${c.high} 条、注意 ${c.notice} 条。`;
@@ -271,11 +289,21 @@
 
     $('#verdict').innerHTML = verdictText(report);
 
+    /* 口语/招聘聊天输入提示：规则按合同条款匹配，可能漏判 */
+    const hint = $('#informal-hint');
+    if (hint) {
+      hint.hidden = !m.informalInput;
+      hint.innerHTML = m.informalInput
+        ? '<b>这段更像招聘聊天或口头描述</b>：规则库按合同条款匹配，可能漏判。建议把内容整理成书面协议后再体检一次。'
+        : '';
+    }
+    renderManualCheck();
+
     $('#report-notes').innerHTML = (report.notes || []).map((n) => `<p>${esc(n)}</p>`).join('');
 
     const findings = $('#findings');
     if (!report.findings.length) {
-      findings.innerHTML = '<div class="loading-line">未发现已知风险条款 —— 这是好现象。建议仍然保留书面协议，并把薪资、工时、发薪日写清楚。</div>';
+      findings.innerHTML = '<div class="loading-line">未命中已知风险条款，不等于「没有风险」—— 请按上方 6 项人工核对清单逐条确认，并保留书面协议。</div>';
     } else {
       findings.innerHTML = report.findings.map(renderFinding).join('');
     }

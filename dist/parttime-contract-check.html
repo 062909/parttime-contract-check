@@ -364,6 +364,64 @@ textarea::placeholder { color: #b7b2a6; }
 }
 .verdict strong { font-family: var(--serif); }
 
+/* 口语 / 招聘聊天输入提示 */
+.informal-hint {
+  margin: 10px 0 2px;
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  background: #fdf3e3;
+  border: 1px dashed #d9a441;
+  border-radius: 2px;
+  color: #6b4a12;
+}
+.informal-hint b { font-family: var(--serif); }
+
+/* 人工核对清单 */
+.manual-check {
+  margin: 18px 0 4px;
+  padding: 14px 16px 8px;
+  border: 1px solid var(--line);
+  background: #fbfaf6;
+}
+.manual-head {
+  font-family: var(--serif);
+  font-size: 14.5px;
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--line);
+}
+.manual-head span { font-family: inherit; font-size: 11.5px; color: var(--muted); letter-spacing: 0; }
+.manual-list {
+  list-style: none;
+  margin: 10px 0 6px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 22px;
+  counter-reset: manual;
+}
+.manual-list li {
+  counter-increment: manual;
+  font-size: 12.5px;
+  line-height: 1.6;
+  padding-left: 24px;
+  position: relative;
+}
+.manual-list li::before {
+  content: counter(manual);
+  position: absolute; left: 0; top: 1px;
+  width: 17px; height: 17px; border-radius: 50%;
+  background: var(--ink); color: #fff;
+  font-size: 10.5px; line-height: 17px; text-align: center;
+  font-family: var(--mono, monospace);
+}
+.manual-list li b { display: block; font-weight: 600; }
+.manual-list li span { color: var(--muted); }
+
+@media (max-width: 720px) {
+  .manual-list { grid-template-columns: 1fr; }
+}
+
 .notes { margin-top: 14px; }
 .notes p {
   font-size: 12px; color: var(--muted); line-height: 1.7;
@@ -1298,6 +1356,8 @@ pre.template {
 
         <div class="stat-row" id="stat-row"></div>
         <div class="verdict" id="verdict"></div>
+        <div class="informal-hint" id="informal-hint" hidden></div>
+        <div class="manual-check" id="manual-check"></div>
 
         <div class="notes" id="report-notes"></div>
 
@@ -1401,6 +1461,9 @@ const RULES = [
     patterns: [
       /(收取|缴纳|交纳|交|需|须|要求|预交)[^。；\n]{0,12}(押金|保证金)/,
       /(押金|保证金)[^。；\n]{0,12}(元|元整|\/人)/,
+      /* 口语/招聘话术：先交押金、押金先押着 */
+      /(先交|先付|先押|押)[^。；\n]{0,6}(押金|保证金)/,
+      /(押金|保证金)[^。；\n]{0,6}(先交|先付|必须交|不退)/,
     ],
     applicability:
       '劳动关系 ✔（第 9 条禁止收取）｜非全日制 ✔（同属劳动关系）｜劳务/民事 △（第 9 条不适用，按《民法典》第 497、566、985 条处理）｜实习 △（职业学校按教职成〔2021〕4 号第 20 条、普通本科按教高函〔2019〕12 号第 10 条同样不得收取）｜中介 ✘（转中介收费规则）｜勤工助学 △（不认定劳动关系，按民法典处理）',
@@ -1445,7 +1508,16 @@ const RULES = [
       /(培训费|培训费用|培训押金|培训保证金|岗前培训费|技能培训费)/,
       /(培训)[^。；\n]{0,12}(费用)[^。；\n]{0,12}(自付|自理|自行承担|从工资中?扣)/,
       /(从工资中?扣除|工资里扣)[^。；\n]{0,12}(培训)/,
+      /* 口语/招聘话术：自己掏钱、自费、先交钱上培训 */
+      /(自己|自费|自付|先交钱|先交|先垫|掏腰包|自掏腰包|自己先掏|自己掏|自己出)[^。；\n]{0,10}(培训|上课|岗前课)/,
+      /(培训|上课)[^。；\n]{0,10}(自己掏钱|自己出钱|自掏腰包|自己承担|自己先掏|自己掏|自己出|先交钱|自费|自付)/,
     ],
+    /* 公司承担 / 报销培训费的表述是正常条款，不报收费风险 */
+    filter: (ctx) => {
+      const companyPays = /(公司|甲方|单位|用人单位|雇主)[^。；\n]{0,12}(承担|支付|出钱|出资|报销|负责)/.test(ctx.clause);
+      const selfPays = /(自己|乙方|本人|自费|自付|先交|先垫|掏腰包)/.test(ctx.clause);
+      return companyPays && !selfPays;
+    },
     applicability:
       '劳动关系 ✔｜非全日制 ✔｜劳务/民事 △（可约定培训费/服务期，受《民法典》第 497、585 条审查）｜实习 ✔（职业学校明文禁止收培训费）｜中介 △（以培训名义收费按中介收费处理）｜勤工助学 △',
     explain:
@@ -1550,6 +1622,9 @@ const RULES = [
     patterns: [
       /(扣押|扣留|上交|交由|保管)[^。；\n]{0,12}(身份证|学生证|毕业证|学位证|护照|银行卡|证件)/,
       /(身份证|学生证|毕业证|学位证|护照|银行卡)[^。；\n]{0,12}(上交|扣押|扣留|交由|保管|暂存)/,
+      /* 口语/招聘话术：身份证放公司、押身份证 */
+      /(身份证|学生证)[^。；\n]{0,8}(放|留|押|交)[^。；\n]{0,8}(公司|甲方|单位|店里|老板)/,
+      /(押|扣)[^。；\n]{0,6}(身份证|学生证)/,
     ],
     applicability:
       '劳动关系 ✔（第 9 条、第 84 条第 1 款）｜非全日制 ✔｜劳务/民事 ✔（身份证另受《居民身份证法》第 15 条第 3 款、第 16 条第 3 项保护，不以劳动关系为前提）｜实习 ✔（职业学校第 20 条明文禁止）｜中介 ✔（就业服务与就业管理规定第 58 条第 8 项）｜勤工助学 ✔',
@@ -1589,9 +1664,9 @@ const RULES = [
     level: 'red',
     category: '报酬',
     patterns: [
-      /(试用期|实习期|试岗期|试工期|见习期|考察期)[^。；\n]{0,30}(无薪|无工资|不支付工资|不发放工资|不发工资|没有工资|无报酬|不发放报酬|零工资|无底薪)/,
-      /(无薪|不带薪|无工资|不发工资|不发放工资)[^。；\n]{0,12}(试用|试岗|实习|见习|培训期)/,
-      /(试岗|试工|试做)[^。；\n]{0,12}(无薪|无工资|不发工资|没有报酬)/,
+      /(试用期|实习期|试岗期|试工期|见习期|考察期)[^。；\n]{0,30}(无薪|无工资|不支付工资|不发放工资|不发工资|没有工资|没工资|无报酬|不发放报酬|零工资|无底薪)/,
+      /(无薪|不带薪|无工资|不发工资|不发放工资|没有工资|没工资)[^。；\n]{0,12}(试用|试岗|实习|见习|培训期)/,
+      /(试岗|试工|试做)[^。；\n]{0,12}(无薪|无工资|不发工资|没有工资|没工资|没有报酬)/,
     ],
     applicability:
       '劳动关系 ✔（试用期工资不低于 80% 且不低于最低工资）｜非全日制 ✔（不得约定试用期，无薪更违法）｜劳务/民事 △（按约定和民法典处理）｜实习 △（「实习期」不是试用期，按教育部实习规定和协议处理）｜中介 ✘｜勤工助学 △（按勤工助学办法第 27 条和聘用协议）',
@@ -2212,7 +2287,7 @@ const RULES = [
   },
   {
     id: 'forced_overtime',
-    name: '强制加班且无加班费',
+    name: '强制加班 / 休息与工时单方决定',
     level: 'red',
     category: '工时',
     patterns: [
@@ -2220,11 +2295,21 @@ const RULES = [
       /(无条件|必须|强制|一律|应当)[^。；\n]{0,15}(加班|延长工作时间|服从排班)/,
       /(单休|月休\s*[1-4]\s*天|每周工作\s*[6-7]\s*天|996|大小周)/,
       /(加班费)[^。；\n]{0,12}(已包含|包含在工资内|不再另付|不再支付)/,
+      /* 口语/招聘话术：老板说几点下班就几点下班、随叫随到、工时单方决定 */
+      /(老板|领导|店长|公司|甲方)[^。；\n]{0,10}(说|让|叫|要求)[^。；\n]{0,10}(几点|什么时候|啥时候)[^。；\n]{0,8}(下班|走)[^。；\n]{0,8}(就|才)/,
+      /(随叫随到|随叫随走|随时到岗)/,
+      /(工作时间|上班时间|上下班时间|下班时间)[^。；\n]{0,8}(不固定|不定|由(老板|公司|甲方|单位)决定|听(老板|公司|甲方)的)/,
+      /(必须|无条件|一律)[^。；\n]{0,6}服从[^。；\n]{0,6}(加班|排班|调遣|临时安排)/,
+      /(没有|无)[^。；\n]{0,6}(固定)?(下班时间|休息日|休息时间)/,
+      /* 请假权：不能请假、请假扣钱 */
+      /(不能|不得|不准|不允许|没法|无法)[^。；\n]{0,4}请假/,
+      /请假[^。；\n]{0,8}(扣钱|扣工资|扣薪|罚款|不批|不予批准|算旷工)/,
+      /(全年无休|无休息日|没有休息日|没有休息天)/,
     ],
     applicability:
       '劳动关系 ✔（150%/200%/300%）｜非全日制 △（加班加点多为地方口径：江苏等地明确不适用，北京以法定节假日小时最低工资体现）｜劳务/民事 △（按合同约定）｜实习 ✔（不得安排加班和夜班）｜中介 ✘｜勤工助学 △',
     explain:
-      '用人单位不得强迫或变相强迫加班。构成全日制劳动关系的，加班费按工作日延时 150%、休息日不能补休 200%、法定节假日 300% 支付；非全日制的加班加点多为地方口径，需看当地规定或约定；劳务按合同约定；实习不得安排加班和夜班。「加班费已包含在工资内」「必须无条件服从加班」的约定不能免除支付义务。',
+      '用人单位不得强迫或变相强迫加班。构成全日制劳动关系的，加班费按工作日延时 150%、休息日不能补休 200%、法定节假日 300% 支付；非全日制的加班加点多为地方口径，需看当地规定或约定；劳务按合同约定；实习不得安排加班和夜班。「加班费已包含在工资内」「必须无条件服从加班」的约定不能免除支付义务。「老板说几点下班就几点下班」「随叫随到」「不能请假 / 请假扣钱 / 没有休息日」同样属于工时与休息权被单方决定的情形，即使写成口头约定也建议书面纠正。',
     basis: [
       {
         code: `${L}第三十一条`,
@@ -2359,6 +2444,8 @@ const RULES = [
       /(无条件|必须|应当)[^。；\n]{0,10}(服从|接受)[^。；\n]{0,12}(调岗|调薪|岗位调整|工作地点|安排)/,
       /(根据(公司|经营)需要)[^。；\n]{0,15}(调整|安排)[^。；\n]{0,10}(岗位|工资|工作地点)/,
     ],
+    /* 示范文本的「使用说明 / 注意事项」里常有「可依法调整相应条款」，不是用工条款，跳过 */
+    filter: (ctx) => /(参考使用|示范文本|注意事项|使用说明|可根据需要|依法调整)/.test(ctx.clause),
     applicability:
       '劳动关系 ✔（第 35 条协商一致＋书面）｜非全日制 △｜劳务/民事 ✔（《民法典》第 543 条协商变更）｜实习 △（按实习协议）｜中介 ✘｜勤工助学 △。经营必要、岗位关联、薪资不降低的合理调岗，实务中可能被支持',
     explain:
@@ -2426,6 +2513,9 @@ const RULES = [
     patterns: [
       /(工资|薪酬|薪资|报酬)[^。；\n]{0,20}(作为|充当|抵作|转为|扣押|预留|留存|抵押)[^。；\n]{0,12}(保证金|押金|担保)/,
       /(扣押|压|扣留|暂扣|拖欠)[^。；\n]{0,10}(一个月|1个月|半月|两个月)工资/,
+      /* 口语/招聘话术：压工资、工资先押着 */
+      /(压|押)[^。；\n]{0,4}(工资|薪水|工钱)/,
+      /(工资|工钱)[^。；\n]{0,6}(先)?(压|押)[^。；\n]{0,4}(着|在|到下月|一个月)/,
     ],
     applicability:
       '劳动关系 ✔｜非全日制 ✔（结算周期最长 15 日）｜劳务/民事 △（按约定）｜实习 △（按协议和教育部规定）｜中介 ✘｜勤工助学 △',
@@ -2867,7 +2957,14 @@ function analyze(text, options = {}) {
 
   const penalty = findings.reduce((sum, f) => sum + LEVEL_META[f.level].weight, 0);
   const score = Math.max(0, 100 - penalty);
-  const grade = gradeOf(score, counts);
+  /* 零命中不代表「健康」：规则库只能匹配已知条款，必须提示人工复核 */
+  const grade = findings.length
+    ? gradeOf(score, counts)
+    : { key: 'unverified', name: '未命中已知风险条款，需人工复核' };
+
+  /* 没有合同标记、却出现口语/招聘聊天用词时，提示可能漏判 */
+  const informalInput = !/(甲方|乙方|合同|协议|条款)/.test(source)
+    && /(老板|自己|不能|就)/.test(source);
 
   const highlights = [];
   findings.forEach((f) => {
@@ -2891,6 +2988,7 @@ function analyze(text, options = {}) {
       total: findings.length,
       rulesetSize: RULES.length,
       ruleCoverage: Math.round((findings.length / RULES.length) * 100),
+      informalInput,
     },
     highlights,
     findings,
@@ -3177,7 +3275,7 @@ module.exports = { buildDispute, CHANNELS };
     analyze: engine.analyze,
     buildDispute: dispute.buildDispute,
     LEVEL_META: engine.LEVEL_META,
-    version: '2026-12-16'
+    version: '2026-12-17'
   };
 })(typeof window !== 'undefined' ? window : this);
 
@@ -3777,10 +3875,28 @@ window.OFFERCHECK_SAMPLES = [
   }
 
   /* ---------------- 报告渲染 ---------------- */
+  /* 0 命中不代表「健康」：规则库只匹配已知条款，必须人工核对这 6 项 */
+  const MANUAL_CHECK_ITEMS = [
+    ['谁付培训费', '培训费、服装费、体检费由谁承担？公司出钱且不设「做不满就赔」才正常。'],
+    ['工作时间 / 加班', '每天几小时、每周几天？加班要不要审批、有没有加班费？'],
+    ['请假与休息', '能不能请假、怎么请？有没有休息日、请假是否扣钱？'],
+    ['押金 / 扣证', '有没有押金、保证金、设备押金？身份证原件是否要交给公司？'],
+    ['工资发放', '多少钱一小时/一月、每月几号发、怎么发（转账还是现金）？'],
+    ['离职条件', '提前多久说、要不要公司同意、没做满是否扣钱？'],
+  ];
+
+  function renderManualCheck() {
+    $('#manual-check').innerHTML = `
+      <div class="manual-head">人工核对清单<span>规则库只能匹配文字，以下 6 项请自己确认</span></div>
+      <ol class="manual-list">
+        ${MANUAL_CHECK_ITEMS.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}
+      </ol>`;
+  }
+
   function verdictText(report) {
     const c = report.meta.counts;
     if (!report.meta.total) {
-      return '未命中已知风险条款。仍建议确认三件事：<strong>书面协议、明确的小时/日薪、明确的发薪日</strong>，并把口头承诺补进书面。';
+      return '<strong>未命中已知风险条款，需人工复核。</strong>规则库只能匹配已知的合同条款写法，无法判断口头承诺、聊天记录和实际履行情况。请对照下方 6 项核对清单逐条确认，并把口头承诺补进书面协议。';
     }
     const reds = report.findings.filter((f) => f.level === 'red').map((f) => f.name);
     let text = `共发现 <strong>${report.meta.total}</strong> 条风险条款：红线 ${c.red} 条、高风险 ${c.high} 条、注意 ${c.notice} 条。`;
@@ -3871,11 +3987,21 @@ window.OFFERCHECK_SAMPLES = [
 
     $('#verdict').innerHTML = verdictText(report);
 
+    /* 口语/招聘聊天输入提示：规则按合同条款匹配，可能漏判 */
+    const hint = $('#informal-hint');
+    if (hint) {
+      hint.hidden = !m.informalInput;
+      hint.innerHTML = m.informalInput
+        ? '<b>这段更像招聘聊天或口头描述</b>：规则库按合同条款匹配，可能漏判。建议把内容整理成书面协议后再体检一次。'
+        : '';
+    }
+    renderManualCheck();
+
     $('#report-notes').innerHTML = (report.notes || []).map((n) => `<p>${esc(n)}</p>`).join('');
 
     const findings = $('#findings');
     if (!report.findings.length) {
-      findings.innerHTML = '<div class="loading-line">未发现已知风险条款 —— 这是好现象。建议仍然保留书面协议，并把薪资、工时、发薪日写清楚。</div>';
+      findings.innerHTML = '<div class="loading-line">未命中已知风险条款，不等于「没有风险」—— 请按上方 6 项人工核对清单逐条确认，并保留书面协议。</div>';
     } else {
       findings.innerHTML = report.findings.map(renderFinding).join('');
     }
