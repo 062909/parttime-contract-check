@@ -21,3 +21,6 @@ tmp-*
 .idea/
 .vscode/
 *.swp
+
+# 交付 zip（构建产物，不入库）
+parttime-contract-check-*.zip

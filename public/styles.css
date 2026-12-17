@@ -1092,3 +1092,7 @@ pre.template {
   .dispute-summary { padding: 8px 0; }
   .dispute-inner { padding: 0 0 10px; }
 }
+
+/* hidden 属性优先：避免被 display:flex / grid 覆盖（如 0 命中时隐藏 Top 3 分组头） */
+[hidden] { display: none !important; }
+.detail-tools .btn:disabled { cursor: not-allowed; opacity: .45; }

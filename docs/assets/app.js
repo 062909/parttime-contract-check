@@ -237,6 +237,33 @@
     return top.map((f, i) => `${i + 1}. 【${LEVEL_TEXT[f.level]}】${f.name}：${f.fix}`);
   }
 
+  /* 两组各自总控：Top 3 与其余明细互不影响 */
+  const CARD_GROUPS = [
+    { cards: '#top-cards', expand: '#btn-top-expand-all', collapse: '#btn-top-collapse-all' },
+    { cards: '#rest-cards', expand: '#btn-expand-all', collapse: '#btn-collapse-all' },
+  ];
+
+  function setGroupOpen(cardsSel, open) {
+    document.querySelectorAll(`${cardsSel} .risk-card`).forEach((card) => {
+      card.classList.toggle('is-open', open);
+      const head = card.querySelector('.risk-head');
+      if (head) head.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    syncGroupButtons();
+  }
+
+  /* 按钮状态跟随组内条目：全展开时「全部展开」置灰，全收起时「全部收起」置灰 */
+  function syncGroupButtons() {
+    CARD_GROUPS.forEach((g) => {
+      const cards = document.querySelectorAll(`${g.cards} .risk-card`);
+      const opened = Array.from(cards).filter((c) => c.classList.contains('is-open')).length;
+      const expandBtn = $(g.expand);
+      const collapseBtn = $(g.collapse);
+      if (expandBtn) expandBtn.disabled = cards.length === 0 || opened === cards.length;
+      if (collapseBtn) collapseBtn.disabled = opened === 0;
+    });
+  }
+
   function renderReport(report) {
     state.report = report;
     const m = report.meta;
@@ -265,13 +292,13 @@
     /* Top 3 只放最重要的 3 条，其余放明细，两者不重复 */
     const top = report.findings.slice(0, 3);
     const rest = report.findings.slice(3);
-    const topTitle = $('#top-title');
+    const topHead = $('#top-head');
     if (top.length) {
-      topTitle.hidden = false;
-      topTitle.textContent = `最该先处理的 ${top.length} 条`;
+      topHead.hidden = false;
+      $('#top-title').textContent = `最该先处理的 ${top.length} 条`;
       $('#top-cards').innerHTML = top.map((f) => renderRiskCard(f, true)).join('');
     } else {
-      topTitle.hidden = true;
+      topHead.hidden = true;
       $('#top-cards').innerHTML = '<p class="risk-empty">未命中已知风险条款，不等于「没有风险」—— 请按下面的人工核对清单逐条确认，并保留书面协议。</p>';
     }
 
@@ -297,6 +324,7 @@
 
     $('#report-notes').innerHTML = (report.notes || []).map((n) => `<p>${esc(n)}</p>`).join('');
     state.shareText = `签前 3 件事\n${summaryLines(report).join('\n')}`;
+    syncGroupButtons();
 
     switchView('report');
     enableTabs();
@@ -833,6 +861,7 @@
         const card = head.parentElement;
         const open = card.classList.toggle('is-open');
         head.setAttribute('aria-expanded', open ? 'true' : 'false');
+        syncGroupButtons();
         return;
       }
       const copyBtn = e.target.closest('[data-copy]');
@@ -840,13 +869,10 @@
         copyText(copyBtn.getAttribute('data-copy'), copyBtn);
         return;
       }
-      if (e.target.id === 'btn-expand-all' || e.target.id === 'btn-collapse-all') {
-        const expand = e.target.id === 'btn-expand-all';
-        document.querySelectorAll('#rest-cards .risk-card').forEach((card) => {
-          card.classList.toggle('is-open', expand);
-          const cardHead = card.querySelector('.risk-head');
-          if (cardHead) cardHead.setAttribute('aria-expanded', expand ? 'true' : 'false');
-        });
+      const groupBtn = e.target.closest('#btn-top-expand-all, #btn-top-collapse-all, #btn-expand-all, #btn-collapse-all');
+      if (groupBtn) {
+        if (groupBtn.disabled) return;
+        setGroupOpen(groupBtn.id.indexOf('top-') >= 0 ? '#top-cards' : '#rest-cards', /expand/.test(groupBtn.id));
         return;
       }
       if (e.target.id === 'btn-dispute-expand-all' || e.target.id === 'btn-dispute-collapse-all') {
