@@ -295,7 +295,14 @@ function analyze(text, options = {}) {
 
   const penalty = findings.reduce((sum, f) => sum + LEVEL_META[f.level].weight, 0);
   const score = Math.max(0, 100 - penalty);
-  const grade = gradeOf(score, counts);
+  /* 零命中不代表「健康」：规则库只能匹配已知条款，必须提示人工复核 */
+  const grade = findings.length
+    ? gradeOf(score, counts)
+    : { key: 'unverified', name: '未命中已知风险条款，需人工复核' };
+
+  /* 没有合同标记、却出现口语/招聘聊天用词时，提示可能漏判 */
+  const informalInput = !/(甲方|乙方|合同|协议|条款)/.test(source)
+    && /(老板|自己|不能|就)/.test(source);
 
   const highlights = [];
   findings.forEach((f) => {
@@ -319,6 +326,7 @@ function analyze(text, options = {}) {
       total: findings.length,
       rulesetSize: RULES.length,
       ruleCoverage: Math.round((findings.length / RULES.length) * 100),
+      informalInput,
     },
     highlights,
     findings,
