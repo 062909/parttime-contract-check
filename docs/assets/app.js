@@ -264,6 +264,16 @@
     });
   }
 
+  /* 纠纷四块总控：全收起时「全部收起」置灰，全展开时「全部展开」置灰，混合态都可用 */
+  function syncDisputeButtons() {
+    const blocks = document.querySelectorAll('#dispute-body .dispute-card');
+    const opened = Array.from(blocks).filter((el) => el.open).length;
+    const expandBtn = $('#btn-dispute-expand-all');
+    const collapseBtn = $('#btn-dispute-collapse-all');
+    if (expandBtn) expandBtn.disabled = blocks.length === 0 || opened === blocks.length;
+    if (collapseBtn) collapseBtn.disabled = opened === 0;
+  }
+
   function renderReport(report) {
     state.report = report;
     const m = report.meta;
@@ -450,6 +460,8 @@
           <p class="dispute-desc" style="margin-top:10px">${esc(d.note)}</p>
         </div>
       </details>`;
+    /* 总控状态按四块实际开合计算 */
+    syncDisputeButtons();
   }
 
   async function loadDispute() {
@@ -815,6 +827,13 @@
 
     $('#btn-back').addEventListener('click', () => switchView('input'));
     $('#btn-dispute-back').addEventListener('click', () => switchView('report'));
+
+    /* 单块展开 / 收起后立即刷新总控：监听 open 属性变化，不依赖 toggle 事件时序 */
+    const disputeBody = $('#dispute-body');
+    if (disputeBody) {
+      new MutationObserver(syncDisputeButtons)
+        .observe(disputeBody, { subtree: true, attributes: true, attributeFilter: ['open'] });
+    }
     $('#btn-print').addEventListener('click', () => window.print());
     $('#btn-print-dispute').addEventListener('click', () => window.print());
 
@@ -869,6 +888,10 @@
         copyText(copyBtn.getAttribute('data-copy'), copyBtn);
         return;
       }
+      /* 纠纷单块由 summary 原生切换，open 变化由 MutationObserver 统一刷新总控 */
+      if (e.target.closest('.dispute-summary')) {
+        return;
+      }
       const groupBtn = e.target.closest('#btn-top-expand-all, #btn-top-collapse-all, #btn-expand-all, #btn-collapse-all');
       if (groupBtn) {
         if (groupBtn.disabled) return;
@@ -876,8 +899,10 @@
         return;
       }
       if (e.target.id === 'btn-dispute-expand-all' || e.target.id === 'btn-dispute-collapse-all') {
+        if (e.target.disabled) return;
         const open = e.target.id === 'btn-dispute-expand-all';
         document.querySelectorAll('#dispute-body .dispute-card').forEach((el) => { el.open = open; });
+        syncDisputeButtons();
         return;
       }
       if (e.target.id === 'btn-copy-template' && state.dispute) {
